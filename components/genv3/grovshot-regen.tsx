@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
  * returned otherwise. The new image arrives as an in-progress tile.
  */
 type Reply = { ok: boolean; runId?: string; error?: string; quote?: { total?: number } };
-const ERRORS = ["insufficient_credits", "price_changed", "too_many_runs", "rate_limited", "concurrency_limit", "order_in_progress"];
+const ERRORS = ["insufficient_credits", "price_changed", "too_many_runs", "rate_limited", "concurrency_limit", "order_in_progress", "shot_not_retryable", "engine_unavailable"];
 const ARM_MS = 5_000;
 
 const newRequestId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : null);

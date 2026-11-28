@@ -7913,6 +7913,42 @@ export type Database = {
         Args: { p_token: string; p_version_id: string | null }
         Returns: Json
       }
+      grovshot_engine_version_pick: {
+        Args: { p_token: string }
+        Returns: Json
+      }
+      grovshot_engine_version_get: {
+        Args: { p_token: string; p_id: string }
+        Returns: Json
+      }
+      grovshot_engine_version_create: {
+        Args: { p_req: Json }
+        Returns: Json
+      }
+      grovshot_engine_version_set: {
+        Args: { p_version_id: string; p_action: string; p_confirm: number | null; p_note: string | null }
+        Returns: Json
+      }
+      grovshot_engine_versions_list: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      grovshot_shot_retry_state: {
+        Args: { p_token: string; p_run_id: string; p_shot: number }
+        Returns: Json
+      }
+      grovshot_failed_shots: {
+        Args: { p_workspace_id: string }
+        Returns: Json
+      }
+      grovshot_failed_shot_dismiss: {
+        Args: { p_run_id: string; p_shot: number; p_attempt_run_id: string }
+        Returns: Json
+      }
+      grovshot_stale_review: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       grovshot_shot_kb_activate: {
         Args: { p_version_id: string; p_note: string }
         Returns: Json

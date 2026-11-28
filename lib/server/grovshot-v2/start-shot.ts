@@ -13,7 +13,7 @@ import { imageUnitPrice, readEngineState } from "@/lib/server/grovshot-v2/settin
 import { parseDimensions, DESCRIPTION_MAX, type StartBody, type StartResult } from "@/lib/server/grovshot-v2/start";
 import type { ShotInput } from "@/lib/server/grovshot-v2/lifestyle";
 import { readKb } from "@/lib/grovshot-shot/kb";
-import { SHOT_ENGINE_VERSION } from "@/lib/grovshot-shot/contract";
+import { implementationFor, parseRelease, releasePin, releaseRunnable, type EngineRelease, type ReleasePin } from "@/lib/grovshot-shot/engine-versions";
 import { parseUserPlan } from "@/lib/grovshot-shot/plan";
 import { IMAGE_MAX_CALLS, orderPromptVariant, orderReferenceMode, parseShotSettings } from "@/lib/grovshot-shot/settings";
 
@@ -29,7 +29,26 @@ import { IMAGE_MAX_CALLS, orderPromptVariant, orderReferenceMode, parseShotSetti
  * `price_changed`. The order pins the knowledge version (id + hash), the
  * engine settings and the engine version: it ends on them, whatever is
  * activated later.
+ *
+ * VERSION CONTROL (28.11.2026): the settings, the knowledge version and the
+ * implementation come from the ENGINE RELEASE (grovshot_engine_versions) the
+ * database hands this caller — the Produkcyjna one, or the Testowa one for an
+ * admin (decided in SQL from the caller's role). Never from the live admin
+ * settings: an admin's edit reaches customers only by publishing a release.
+ * No release, or one this deployment cannot run → refused before anything is
+ * paid (`engine_unconfigured` / `engine_unavailable`).
  */
+
+/** The release a NEW order of this caller runs on, checked against this deployment. */
+export async function pickRelease(supabase: Client): Promise<{ ok: true; release: EngineRelease } | { ok: false; error: string; blockers?: string[] }> {
+  const { data, error } = await supabase.rpc("grovshot_engine_version_pick", { p_token: dispatchToken() ?? "" });
+  if (error) return { ok: false, error: "engine_unavailable", blockers: ["release:unreadable"] };
+  const release = parseRelease(data);
+  if (!release) return { ok: false, error: "engine_unconfigured", blockers: ["release:none"] };
+  const runnable = releaseRunnable(release);
+  if (!runnable.ok) return { ok: false, error: "engine_unavailable", blockers: [`release:${runnable.reason}`] };
+  return { ok: true, release };
+}
 
 export const NOTES_MAX = 1_000;
 /** The manual shot plan is an admin's tool; a customer's request carrying one is refused. */
@@ -70,19 +89,24 @@ export async function startShotOrder(supabase: Client, userId: string, workspace
   const userPlan = admin && planRaw !== undefined ? parseUserPlan(planRaw, { shots, photoCount: photos.length }) : null;
   if (userPlan === "invalid") return { ok: false, error: "invalid_shot_plan" };
 
-  const { data: settingsRow } = await supabase.from("app_settings").select("value").eq("key", "grovshot_shot").maybeSingle();
-  const settings = parseShotSettings(settingsRow?.value ?? null);
+  const picked = await pickRelease(supabase);
+  if (!picked.ok) return picked;
+  const release = picked.release;
+  const settings = parseShotSettings(release.settings ?? null);
   if (!settings.ok) return { ok: false, error: "config_invalid", blockers: settings.errors };
   if (!settings.settings.scenarios.lifestyle) return { ok: false, error: "engine_v1" };
   if (Array.from(description).length < settings.settings.description_min_chars) return { ok: false, error: "description_too_short" };
 
-  const { data: kbRow, error: kbError } = await supabase.rpc("grovshot_shot_kb", { p_token: dispatchToken() ?? "", p_version_id: null });
+  // The release's OWN knowledge version (by id, hash-checked) — not whichever is active now.
+  const { data: kbRow, error: kbError } = await supabase.rpc("grovshot_shot_kb", { p_token: dispatchToken() ?? "", p_version_id: release.kb_version_id });
   if (kbError) return { ok: false, error: "knowledge_unreadable" };
   const kbPin = kbRow as { id?: string; version?: number; sha256?: string; parsed?: unknown } | null;
   if (!kbPin?.id || !kbPin.sha256 || !readKb(kbPin.parsed)) return { ok: false, error: "knowledge_unpublished", blockers: ["knowledge_unpublished"] };
+  if (kbPin.id !== release.kb_version_id || kbPin.sha256 !== release.kb_sha256) return { ok: false, error: "engine_unavailable", blockers: ["release:knowledge_mismatch"] };
 
   const state = await readEngineState(supabase);
   if (!state.model) return { ok: false, error: "model_unavailable", blockers: state.blockers };
+  if (state.model.identifier !== release.models.image?.identifier) return { ok: false, error: "engine_unavailable", blockers: ["release:image_model_mismatch"] };
   const roles = (await roleBackends(supabase, settings.settings.models as never).catch(() => null))?.status ?? [];
   const unusable = roles.filter((r) => !r.usable).map((r) => `models.${r.role}:${r.primary.state}`);
   if (roles.length === 0 || unusable.length > 0) return { ok: false, error: "analysis_unavailable", blockers: unusable.length ? unusable : ["models:unreadable"] };
@@ -104,8 +128,8 @@ export async function startShotOrder(supabase: Client, userId: string, workspace
   const read = await readOrderPhotos(supabase, photos as string[]);
   if (!read.ok) return { ok: false, error: read.error };
   const shas = read.photos.map((p) => p.sha256);
-  const input: ShotInput = {
-    v: 2, engine: "grovshot_v2", pipeline: "lifestyle", engine_version: SHOT_ENGINE_VERSION, test: false,
+  const input: ShotInput & { release: ReleasePin } = {
+    v: 2, engine: "grovshot_v2", pipeline: "lifestyle", engine_version: release.engine_impl, test: false,
     photos: photos as string[], photo_shas: shas, shots, aspect_ratio: ratio, resolution, session_type: "lifestyle",
     description, notes, user_plan: userPlan ?? null,
     quote, model: { id: state.model.id, identifier: state.model.identifier, provider: state.model.providerSlug },
@@ -118,13 +142,15 @@ export async function startShotOrder(supabase: Client, userId: string, workspace
     // Exact references (26.11.2026): the plan's photos unchanged — pinned per order.
     reference_mode: orderReferenceMode(settings.settings.prompt.references, admin),
     kb: { version_id: kbPin.id, version: Number(kbPin.version) || 0, sha256: kbPin.sha256 },
+    // The release the order is bound to (Admin → Wersje silnika); it ends on it.
+    release: releasePin(release),
   };
   const bucket = Math.floor(Date.now() / 300_000);
-  const key = `gsls:${workspaceId}:${bucket}:${sha256(JSON.stringify({ shas, d: sha256(description), notes, shots, ratio, resolution, userPlan, kb: kbPin.sha256 })).slice(0, 40)}`;
+  const key = `gsls:${workspaceId}:${bucket}:${sha256(JSON.stringify({ shas, d: sha256(description), notes, shots, ratio, resolution, userPlan, kb: kbPin.sha256, release: release.id })).slice(0, 40)}`;
   const { data, error } = await supabase.rpc("grovshot_run_create", {
     p_token: dispatchToken() ?? "",
     p_run: {
-      workspace_id: workspaceId, idempotency_key: key, run_kind: "grovshot", shots, engine_version: SHOT_ENGINE_VERSION,
+      workspace_id: workspaceId, idempotency_key: key, run_kind: "grovshot", shots, engine_version: release.engine_impl,
       prompt_version: input.kb.version, runs_per_hour: RUNS_PER_HOUR, uncharged_per_day: UNCHARGED_PER_DAY, input,
     } as unknown as Json,
   });
@@ -151,9 +177,35 @@ async function readSrc(supabase: Client, runId: string): Promise<SrcRun | null> 
   return Array.isArray(rows) ? (rows[0] as SrcRun | undefined) ?? null : null;
 }
 
+/** The server's retry decision for one shot of a source order (0187 grovshot_shot_retry_state). */
+type RetryState =
+  | { state: "not_found" | "order_in_progress" | "delivered" }
+  | { state: "in_progress"; run_id: string }
+  | { state: "missing"; retryable: boolean; reason: string; latest_run_id: string; attempts?: number };
+
+async function retryState(supabase: Client, sourceRunId: string, shot: number): Promise<RetryState | null> {
+  const { data, error } = await supabase.rpc("grovshot_shot_retry_state", { p_token: dispatchToken() ?? "", p_run_id: sourceRunId, p_shot: shot });
+  if (error || !data || typeof data !== "object") return null;
+  return data as RetryState;
+}
+
+/**
+ * `retry` = "Spróbuj ponownie" on the gallery's failed-shot tile: ONE missing
+ * shot again, on its stored prompt. Idempotent across clicks AND devices — the
+ * key is derived from the attempt that failed (every device sees the same
+ * one); while a retry runs, every click lands on THAT run; a delivered shot is
+ * never generated again this way. Without `retry` (a delivered tile's "new
+ * version"): one click = one generation, as before.
+ *
+ * Either way the new order keeps the SOURCE order's engine version, release,
+ * knowledge, settings, model, prompt variant and reference mode — and is
+ * refused (nothing created, nothing charged) when this deployment has no
+ * implementation mapped to that engine version, or the shot has no stored
+ * prompt (blocked before generation) / was refused for safety.
+ */
 export async function startShotRegen(
   supabase: Client, userId: string, workspaceId: string, clickedRunId: string, clickedShot: number, quotedTotal: unknown,
-  requestId?: string | null,
+  requestId?: string | null, opts: { retry?: boolean } = {},
 ): Promise<StartResult> {
   if (!Number.isInteger(clickedShot) || clickedShot < 1 || clickedShot > 10) return { ok: false, error: "invalid_input" };
   const own = (r: SrcRun | null): r is SrcRun & { input: Record<string, unknown> } =>
@@ -177,6 +229,15 @@ export async function startShotRegen(
   if (src.status === "queued" || src.status === "running") return { ok: false, error: "order_in_progress" };
   if (shot > Number(input.shots)) return { ok: false, error: "invalid_input" };
   if (!(await grovshotV2Enabled(supabase, userId, workspaceId, { sessionType: "lifestyle" }))) return { ok: false, error: "engine_v1" };
+  // The SOURCE order's engine — run by the implementation mapped to it, or refused.
+  const srcEngine = typeof input.engine_version === "string" ? input.engine_version : "";
+  if (!implementationFor(srcEngine)) return { ok: false, error: "engine_unavailable" };
+  const rs = await retryState(supabase, sourceRunId, shot);
+  if (!rs) return { ok: false, error: "run_create_failed" };
+  if (rs.state === "not_found") return { ok: false, error: "not_found" };
+  if (rs.state === "order_in_progress") return { ok: false, error: "order_in_progress" };
+  if (rs.state === "missing" && !rs.retryable) return { ok: false, error: "shot_not_retryable", blockers: [rs.reason] };
+  if (opts.retry && rs.state === "delivered") return { ok: false, error: "already_delivered" };
   const state = await readEngineState(supabase);
   const resolution = String(input.resolution ?? "");
   // A regenerated shot reuses the order's analysis: the image price only.
@@ -184,26 +245,35 @@ export async function startShotRegen(
   if (!state.model || typeof unit !== "number" || unit <= 0) return { ok: false, error: "model_unavailable" };
   const quote = { unit, analysis: 0, total: unit };
   if (quotedTotal !== quote.total) return { ok: false, error: "price_changed", quote };
+  // A retry already running (this device or another): that run, no second one.
+  if (opts.retry && rs.state === "in_progress") return { ok: true, runId: rs.run_id, created: false, quote };
   const unitPrice = imageUnitPrice(state, resolution);
   if (unitPrice === null) return { ok: false, error: "model_unavailable" };
-  const regenInput: ShotInput = {
-    v: 2, engine: "grovshot_v2", pipeline: "lifestyle", engine_version: SHOT_ENGINE_VERSION, test: false,
+  const regenInput: ShotInput & { release?: unknown } = {
+    v: 2, engine: "grovshot_v2", pipeline: "lifestyle", engine_version: srcEngine, test: false,
     photos: input.photos as string[], photo_shas: input.photo_shas as string[], shots: 1,
     aspect_ratio: String(input.aspect_ratio), resolution, session_type: "lifestyle", description: "", notes: "", user_plan: null,
     quote, model: input.model as ShotInput["model"], unit_price_usd_micros: unitPrice,
     budget_cap_usd_micros: IMAGE_MAX_CALLS * (unitPrice + 10_000),
     settings: input.settings, kb: input.kb as ShotInput["kb"], regen: { source_run_id: sourceRunId, shot },
+    // The source order's own variant, reference mode and release (records; the
+    // prompt text and references are copied from its stored steps).
+    ...(input.prompt_variant === "a" || input.prompt_variant === "b" ? { prompt_variant: input.prompt_variant } : {}),
+    ...(input.reference_mode === "auto" || input.reference_mode === "exact" ? { reference_mode: input.reference_mode } : {}),
+    ...(input.release && typeof input.release === "object" ? { release: input.release } : {}),
   };
   // One confirmed click = one generation: the client's request id makes a
   // double submit of the SAME click land on the same run; a new click is a new
   // image. Without an id (older clients): one per shot per 5 minutes.
-  const key = requestId && UUID_RE.test(requestId)
+  const key = opts.retry && rs.state === "missing"
+    ? `gslsf:${workspaceId}:${sha256(`${sourceRunId}:${shot}:${rs.latest_run_id}`).slice(0, 40)}`
+    : requestId && UUID_RE.test(requestId)
     ? `gslsr:${workspaceId}:${sha256(`${sourceRunId}:${shot}:${requestId}`).slice(0, 40)}`
     : `gslsr:${workspaceId}:${Math.floor(Date.now() / 300_000)}:${sha256(`${sourceRunId}:${shot}`).slice(0, 32)}`;
   const { data, error } = await supabase.rpc("grovshot_run_create", {
     p_token: dispatchToken() ?? "",
     p_run: {
-      workspace_id: workspaceId, idempotency_key: key, run_kind: "grovshot", shots: 1, engine_version: SHOT_ENGINE_VERSION,
+      workspace_id: workspaceId, idempotency_key: key, run_kind: "grovshot", shots: 1, engine_version: srcEngine,
       prompt_version: Number((input.kb as { version?: number } | undefined)?.version) || null,
       runs_per_hour: RUNS_PER_HOUR, uncharged_per_day: UNCHARGED_PER_DAY, input: regenInput,
     } as unknown as Json,

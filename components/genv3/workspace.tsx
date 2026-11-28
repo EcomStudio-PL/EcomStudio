@@ -897,6 +897,7 @@ export function GeneratorWorkspace({
           <div className="flex min-h-0 flex-col gap-4" data-studio-gallery-shot={(managedData?.engineV2 && managed) || undefined}>
             <GenerationGallery
               tool={STUDIO_GALLERY_TOOL}
+              failedShots={v2}
               shotAdmin={shotAdmin}
               initialItems={initialItems}
               initialCursor={initialCursor}

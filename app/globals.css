@@ -1655,6 +1655,19 @@ body:has(.workspace-page)::after { display: none; }
 .inflight-tile[data-state="done"] { box-shadow: 0 0 0 1px rgb(214 40 207 / 0.6), 0 0 26px -6px rgb(249 80 225 / 0.7); }
 .inflight-tile[data-state="done"]::after, .inflight-tile[data-state="failed"]::after { display: none; }
 .inflight-tile[data-state="failed"] { background: linear-gradient(160deg, #1e1517 0%, #110c0e 100%); }
+/* GrovShot's failed-shot notice keeps the ORDERED shape (a 16:9 tile on a
+   phone is ~100 px tall): what does not fit goes, in this order — the
+   reason's text, then the icon; the title, the billing line and both actions
+   always stay. Narrow tiles take the short action labels. */
+.failed-shot { container-type: size; }
+.failed-shot .fs-short { display: none; }
+@container (max-height: 200px) { .failed-shot .fs-reason { display: none; } }
+@container (max-height: 160px) { .failed-shot .fs-icon { display: none; } }
+@container (max-height: 120px) {
+  .failed-shot .fs-title, .failed-shot .fs-charge { -webkit-line-clamp: 1; }
+  .failed-shot .fs-dismiss-text { display: none; } /* the header's ✕ stays */
+}
+@container (max-width: 340px) { .failed-shot .fs-long { display: none; } .failed-shot .fs-short { display: inline; } }
 @media (prefers-reduced-motion: reduce) {
   .inflight-tile::after { animation: none; display: none; }
   .inflight-result, .inflight-tile { transition: none; }

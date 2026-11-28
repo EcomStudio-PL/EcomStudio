@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { Client } from "@/lib/services/workspace";
 import { P, itemOf } from "@/lib/grovshot-v2/steps";
 import type {
-  ExperimentView, NodeStatus, PhotoRef, ProcessData, ProcessEdge, ProcessNode, PromptBView, RunSummary, ShotPlanView, StepDetail, StepRef,
+  ExperimentView, NodeStatus, PhotoRef, ProcessData, ProcessEdge, ProcessNode, PromptBView, RunDiagnostics, RunSummary, ShotPlanView, StepDetail, StepRef,
 } from "@/lib/grovshot-shot/process-types";
 import { readKb } from "@/lib/grovshot-shot/kb";
 import { checkCard } from "@/lib/grovshot-shot/card";
@@ -40,6 +40,7 @@ type RunRow = {
   id: string; run_kind: string; status: string; error: string | null; created_at: string; finished_at: string | null;
   user_id: string | null; workspace_id: string | null; input: unknown; progress: unknown; api_cost_usd_micros: number | null;
   cost_unknown: number | null; engine_version: string | null;
+  credits?: number | string | null; locked_until?: string | null; invocations?: number | null; updated_at?: string | null;
 };
 
 const STEP_COLUMNS = "run_id, position, item_index, status, attempts, duration_ms, provider_slug, model, input_tokens, output_tokens, cost_usd_micros, cost_basis, error_code, output, started_at, finished_at";
@@ -50,7 +51,7 @@ const str = (x: unknown): string => (typeof x === "string" ? x : "");
 
 export async function readRunRow(supabase: Client, runId: string): Promise<RunRow | null> {
   const { data } = await supabase.from("ai_engine_runs")
-    .select("id, run_kind, status, error, created_at, finished_at, user_id, workspace_id, input, progress, api_cost_usd_micros, cost_unknown, engine_version")
+    .select("id, run_kind, status, error, created_at, finished_at, user_id, workspace_id, input, progress, api_cost_usd_micros, cost_unknown, engine_version, credits, locked_until, invocations, updated_at")
     .eq("id", runId).maybeSingle();
   const r = data as RunRow | null;
   return r && obj(r.input).pipeline === "lifestyle" ? r : null;
@@ -300,12 +301,40 @@ export async function readProcess(supabase: Client, runId: string): Promise<Proc
     testMode: str(input.test_mode) || null, regenOf, experimentOf,
     experimentEstimateMicros: unit !== null ? unit + IMAGE_GUARD_MICROS : null,
     hasBoundary: steps.some(hasBoundary),
+    diag: diagnosticsOf(run, input, steps, shotNumbers.length),
   };
   const promptB = derived ? [] : await promptBViews(supabase, input, asmShots, {
     card: chosenRow(at(P.card, 0, ROWS)), plan: planChosen,
     product: chosenRow(at(POS_WRITE, ITEM.product, ITEM.product + ROWS)), scenes: chosenRow(at(POS_WRITE, ITEM.scenes, ITEM.scenes + ROWS)),
   });
   return { run: summary, photos, plan, nodes, edges, experiments, promptB, promptVariant: str(input.prompt_variant) === "b" ? "b" : "a" };
+}
+
+/** The order at a glance (no secrets: codes, counts, times). */
+function diagnosticsOf(run: RunRow, input: Record<string, unknown>, steps: Row[], planned: number): RunDiagnostics {
+  const rel = obj(input.release);
+  const failures: RunDiagnostics["failures"] = [];
+  const count = Math.max(planned, Number(input.shots) || 0);
+  for (let n = 0; n < count; n++) {
+    const settle = steps.find((s) => s.position === P.settle && s.item_index === n) ?? null;
+    if (settle?.status === "succeeded") continue;
+    const open = run.status === "queued" || run.status === "running";
+    if (!settle && open) continue;
+    const calls = steps.filter((s) => s.position === P.round && s.item_index >= itemOf(n, 0) && s.item_index < itemOf(n + 1, 0) && (s.status === "succeeded" || s.status === "failed")).length;
+    failures.push({ shot: n + 1, code: settle?.error_code ?? (run.error || "not_settled"), calls });
+  }
+  const leaseLive = Boolean(run.locked_until && Date.parse(run.locked_until) > Date.now());
+  return {
+    release: typeof rel.id === "string" && typeof rel.number === "number" ? { id: rel.id, number: rel.number } : null,
+    failed: failures.length,
+    failures,
+    credits: Number(run.credits) || 0,
+    charges: steps.filter((s) => s.position === P.charge && s.status === "succeeded").length,
+    worker: {
+      state: run.status === "queued" || run.status === "running" ? (leaseLive ? "driving" : "waiting") : "finished",
+      leaseUntil: run.locked_until ?? null, invocations: Number(run.invocations) || 0, updatedAt: run.updated_at ?? null,
+    },
+  };
 }
 
 /**

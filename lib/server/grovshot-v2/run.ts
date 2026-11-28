@@ -5,6 +5,7 @@ import type { Client } from "@/lib/services/workspace";
 import { dispatchToken } from "@/lib/server/server-token";
 import { promptKeyring, type PromptKeyring } from "@/lib/server/prompt-vault";
 import { advanceLifestyle, isLifestyleInput } from "@/lib/server/grovshot-v2/lifestyle";
+import { implementationFor } from "@/lib/grovshot-shot/engine-versions";
 import { recordProviderCalls, type Consumer } from "@/lib/server/ai-usage";
 import { callImageModel, type ImageCallInput, type ImageCallResult } from "@/lib/server/engine/image-call";
 import { beginStep, claimRun, finishStep, patchRun, type RunRow, type StepRunRow, type StepResult } from "@/lib/server/engine/workflow-store";
@@ -349,7 +350,16 @@ export async function advanceGrovshotRun(
   // GrovBase Shot's lifestyle pipeline ("jak działa automatyzacja"): its own
   // steps on the same store, ledger and delivery — chosen by what the order
   // pinned at its start, never by today's settings.
-  if (isLifestyleInput(run.input)) return advanceLifestyle(base);
+  if (isLifestyleInput(run.input)) {
+    // VERSION CONTROL (0187): the order runs on the implementation that is
+    // mapped to its own engine_version — or not at all (no paid call, nothing
+    // charged), never silently on whatever code is deployed.
+    if (!implementationFor((run.input as { engine_version?: unknown }).engine_version)) {
+      await closeEarly(base, "failed", "engine_unavailable");
+      return "finished";
+    }
+    return advanceLifestyle(base);
+  }
   const input = parseInput(run.input);
   if (!input) { await closeEarly(base, "failed", "common_error"); return "finished"; }
 

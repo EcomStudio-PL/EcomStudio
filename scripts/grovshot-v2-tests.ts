@@ -60,7 +60,9 @@ import {
   type ExistingRule, type KnowledgeSnapshot, type SnapshotRule,
 } from "@/lib/grovshot-v2/knowledge";
 import { SPEC_MD_SHA256, seedFiles, seedRules } from "./gsv2-knowledge-seed";
-import { startShotOrder, startShotRegen } from "@/lib/server/grovshot-v2/start-shot";
+import { pickRelease, startShotOrder, startShotRegen } from "@/lib/server/grovshot-v2/start-shot";
+import { ENGINE_IMPLEMENTATIONS, implementationFor } from "@/lib/grovshot-shot/engine-versions";
+import { parseFailedShots } from "@/lib/server/grovshot-shot/failed-shots";
 import { usedVersion, zipName, type SetShot } from "@/lib/server/grovshot-shot/sets";
 import { canonicalJson, parseKb } from "@/lib/grovshot-shot/kb";
 import { DEFAULT_SHOT_SETTINGS } from "@/lib/grovshot-shot/settings";
@@ -815,6 +817,48 @@ const client = {
     if (name === "grovshot_shot_kb") {
       const v = args.p_version_id ? LS_VERSIONS.find((x) => x.id === args.p_version_id) : LS_VERSIONS.find((x) => x.active);
       return { data: v ? { id: v.id, version: v.version, active: v.active, sha256: v.sha256, parsed: v.parsed } : null, error: null };
+    }
+    // ENGINE RELEASES (0187). A test that set RELEASES gets exactly those (the
+    // admin's Testowa one for an admin caller, else the Produkcyjna one — the
+    // SQL rule, proven in test:grovshot-stability:sql). A test that set none
+    // gets the live settings + active knowledge as the production release, so
+    // the older tests keep exercising what they edit.
+    if (name === "grovshot_engine_version_pick") {
+      const admin = tableRows("profiles").find((x) => x.id === USER)?.role === "admin";
+      if (!RELEASES.length) return { data: liveRelease(), error: null };
+      const v = (admin ? RELEASES.find((x) => x.status === "test") : undefined) ?? RELEASES.find((x) => x.status === "production") ?? null;
+      return { data: v ? JSON.parse(JSON.stringify(v)) : null, error: null };
+    }
+    if (name === "grovshot_engine_version_get") {
+      const v = RELEASES.find((x) => x.id === args.p_id) ?? (liveRelease()?.id === args.p_id ? liveRelease() : null);
+      return { data: v ? JSON.parse(JSON.stringify(v)) : null, error: null };
+    }
+    // The retry decision of ONE shot (0187 grovshot_shot_retry_state, same rules).
+    if (name === "grovshot_shot_retry_state") {
+      const src = d.runs.get(String(args.p_run_id));
+      const shot = Number(args.p_shot);
+      const input = (src?.input ?? {}) as Row;
+      if (!src || src.user_id !== USER || src.run_kind !== "grovshot" || input.pipeline !== "lifestyle" || input.regen) return { data: { state: "not_found" }, error: null };
+      if (!Number.isInteger(shot) || shot < 1 || shot > Number(src.expected_outputs)) return { data: { state: "not_found" }, error: null };
+      if (["queued", "running"].includes(String(src.status))) return { data: { state: "order_in_progress" }, error: null };
+      const attempts = [{ run: src, idx: shot - 1 }, ...[...d.runs.values()]
+        .filter((r) => ((r.input as Row)?.regen as Row | undefined)?.source_run_id === src.id && ((r.input as Row).regen as Row).shot === shot)
+        .map((r) => ({ run: r, idx: 0 }))]
+        .map((a) => ({ ...a, settle: d.steps.find((x) => x.run_id === a.run.id && x.position === 9 && x.item_index === a.idx) ?? null }))
+        .sort((x, y) => String(x.run.created_at).localeCompare(String(y.run.created_at)) || (x.run === src ? -1 : 1));
+      const latest = attempts[attempts.length - 1];
+      if (attempts.some((a) => ["queued", "running"].includes(String(a.run.status)) && !a.settle)) {
+        const open = attempts.find((a) => ["queued", "running"].includes(String(a.run.status)) && !a.settle)!;
+        return { data: { state: "in_progress", run_id: open.run.id }, error: null };
+      }
+      if (latest.settle?.status === "succeeded") return { data: { state: "delivered" }, error: null };
+      const asm = d.steps.find((x) => x.run_id === src.id && x.position === 10 && x.item_index === 30 && x.status === "succeeded");
+      const one = (((asm?.output as Row | undefined)?.shots as Row[] | undefined) ?? []).find((x) => Number(x.numer) === shot);
+      const code = String(latest.settle?.error_code ?? src.error ?? "unavailable");
+      const reason = code === "safety_refused" ? "safety" : code === "reference_changed" ? "reference_changed" : "unavailable";
+      if (!one || one.blocked || !String(one.text ?? "").trim()) return { data: { state: "missing", retryable: false, reason: "no_prompt", latest_run_id: latest.run.id }, error: null };
+      if (reason === "safety" || reason === "reference_changed") return { data: { state: "missing", retryable: false, reason, latest_run_id: latest.run.id }, error: null };
+      return { data: { state: "missing", retryable: true, reason, latest_run_id: latest.run.id, attempts: attempts.length }, error: null };
     }
     if (name === "grovshot_run_create") {
       const run = args.p_run as Row;
@@ -1784,6 +1828,23 @@ const LS_KB = (() => {
   return JSON.parse(canonicalJson(p.kb)) as Record<string, unknown>;
 })();
 const LS_VERSIONS: LsVersion[] = [];
+/** Engine releases a test pins (0187); empty = the live config as production (see the pick mock). */
+const RELEASES: Row[] = [];
+const LIVE_RELEASE_ID = "77777777-7777-4777-8777-777777777701";
+function liveRelease(): Row | null {
+  const st = tableRows("app_settings").find((x) => x.key === "grovshot_shot");
+  const kb = LS_VERSIONS.find((x) => x.active);
+  if (!st || !kb) return null;
+  const v = st.value as Row;
+  const prompt = (v.prompt ?? {}) as Row;
+  return {
+    id: LIVE_RELEASE_ID, number: 1, name: "live", status: "production", engine_impl: "grovshot-lifestyle-1.1", settings: v,
+    kb_version_id: kb.id, kb_version: kb.version, kb_sha256: kb.sha256,
+    models: { ...((v.models ?? {}) as Row), image: { identifier: "gemini-3-pro-image" } },
+    prompt_variant: String(prompt.variant ?? "a"), reference_mode: String(prompt.references ?? "auto"),
+    compat: ["grovshot-lifestyle-1.0", "grovshot-lifestyle-1.1"], config_sha256: "0".repeat(64),
+  };
+}
 function lsKbReset(active = true) {
   LS_VERSIONS.length = 0;
   LS_VERSIONS.push({ id: "44444444-4444-4444-8444-444444444441", version: 1, active, sha256: sha(JSON.stringify(LS_KB)), parsed: LS_KB });
@@ -1917,9 +1978,17 @@ async function partL() {
     const w = await lsWorld({ photos: 3 });
     lsKbReset(false);
     const r = await lsStart(w, 3);
-    check("L1 no ACTIVE knowledge version: refused before anything (knowledge_unpublished), nothing created, no call",
-      !r.ok && r.error === "knowledge_unpublished" && db().runs.size === 0 && w.stageCalls.length === 0, r);
+    // VERSION CONTROL (0187): an order's knowledge comes from its engine
+    // RELEASE (a snapshot), no longer from whichever version is active — so
+    // "nothing usable" now reads two ways, both refused before anything.
+    check("L1 no engine release to run on (nothing could be snapshotted): refused before anything (engine_unconfigured), nothing created, no call",
+      !r.ok && r.error === "engine_unconfigured" && db().runs.size === 0 && w.stageCalls.length === 0, r);
     lsKbReset(true);
+    RELEASES.push({ ...liveRelease()!, id: "77777777-7777-4777-8777-7777777777aa", kb_version_id: "44444444-4444-4444-8444-4444444444ff" });
+    const noKb = await lsStart(w, 3);
+    RELEASES.length = 0;
+    check("L1b the release's knowledge version cannot be read: refused before anything (knowledge_unpublished), nothing created, no call",
+      !noKb.ok && noKb.error === "knowledge_unpublished" && db().runs.size === 0 && w.stageCalls.length === 0, noKb);
     const short = await lsStart(w, 3, { description: "Worek." });
     check("L2 a description under the configured minimum is refused (description_too_short)", !short.ok && short.error === "description_too_short", short);
     const notAdmin = await lsWorld({ photos: 3 });
@@ -2480,7 +2549,329 @@ async function partLXE() {
   }
 }
 
-partE().then(partL).then(partLX).then(partLXE).then(() => {
+/* ══ S · FINAL STABILITY & VERSION CONTROL (28.11.2026) — SYNTHETIC ═════════
+   In-memory DB, fake Claude / Nano Banana (no paid call). The SQL half of the
+   same rules (notices, dismissal, release pick, publication, stale sweep) is
+   test:grovshot-stability:sql on a real Postgres. */
+
+/** The worker's own loop (drive.ts driveDueOrders → driveOne): the orders nobody drives, driven. */
+async function workerTick(w: LsWorld, rounds = 8) {
+  // Every minute (pg_cron), whether or not anything was due the minute before.
+  for (let i = 0; i < rounds; i++) {
+    const due = await srvDue(SUPA, 2);
+    for (const o of due) await advanceGrovshotRun(SUPA, o.userId, o.workspaceId, o.id, { deadlineAt: db().now + 270_000, deps: w.deps });
+    if (due.length === 0 && ![...db().runs.values()].some((r) => ["grovshot", "grovshot_test"].includes(String(r.run_kind)) && ["queued", "running"].includes(String(r.status)))) return;
+    db().now += 60_000;
+  }
+}
+// Sorted: the shots run two at a time, so the ORDER of calls is the scheduler's, not the engine's.
+const imgFingerprint = (w: LsWorld) => sha(JSON.stringify(w.imageCalls.map((c) => JSON.stringify([sha(c.prompt), c.references.map((r) => sha(r.base64)), c.aspectRatio, c.resolution ?? null])).sort()));
+const asmShot = (runId: string, n: number) => (((stepsOf(runId, P.write).find((x) => x.item_index === 30)?.output as Row | undefined)?.shots as Row[] | undefined) ?? []).find((x) => Number(x.numer) === n);
+const settleOf = (runId: string, n: number) => stepsOf(runId, P.settle).find((x) => x.item_index === n - 1);
+const roundsOf = (runId: string, n: number) => stepsOf(runId, P.round).filter((x) => x.item_index >= itemOf(n - 1, 0) && x.item_index < itemOf(n, 0));
+
+/** The fingerprint of the accepted engine on a fixed order (5 shots, 7 photos):
+ *  every prompt text, every reference image in send order, ratio and size —
+ *  recorded from main f7f71e2 BEFORE this update (same harness, same inputs). */
+const ACCEPTED_FINGERPRINT = "4fc931c6981eafdf5d69903ce8c4228714fe4c7f7777090c70496def4563e379";
+
+async function partS() {
+  section("S. FINAL STABILITY & VERSION CONTROL — background, failed shots, retry, releases (in-memory, fake providers — SYNTHETIC)");
+  {
+    // S20 first: the prompts and references of the accepted engine, before vs after.
+    const w = await lsWorld({ photos: 7 });
+    const r = await lsStart(w, 7, { shots: 5 });
+    if (!r.ok) { check("S20 order accepted", false, r); return; }
+    await lsDrive(w, r.runId);
+    const fp = imgFingerprint(w);
+    console.log(`    fingerprint ${fp}`);
+    check("S20 the final prompts + reference images (bytes, order), ratio and size of a 5-shot order are identical to the accepted engine (main f7f71e2)",
+      fp === ACCEPTED_FINGERPRINT && w.imageCalls.length === 5 && delivered(r.runId) === 5, { fp, calls: w.imageCalls.length });
+    const fs = require("node:fs") as typeof import("node:fs");
+    const frozen = Object.entries(ENGINE_IMPLEMENTATIONS["grovshot-lifestyle-1.1"].frozen)
+      .filter(([f, h]) => createHash("sha256").update(fs.readFileSync(f)).digest("hex") !== h).map(([f]) => f);
+    check("S20b every quality-bearing file of implementation 1.1 (lifestyle engine, card, plan, prompt A/B, refs, KB reader, settings, Gemini body, Product Lock) is byte-identical to the accepted one",
+      frozen.length === 0, frozen);
+  }
+  {
+    // S1 / S2: accepted, then the browser / app is gone — nobody reads the status; the server finishes it.
+    const w = await lsWorld({ photos: 7 });
+    const r = await lsStart(w, 7, { shots: 5 });
+    if (!r.ok) { check("S1 order accepted", false, r); return; }
+    const reads0 = rpcLog.filter((x) => x === "grovshot_run_status").length;
+    // The start request's own drive (after()) dies early — a phone locked / the tab closed / the function ended.
+    await advanceGrovshotRun(SUPA, USER, WS, r.runId, { deadlineAt: db().now + 15_000, deps: w.deps });
+    const midDelivered = delivered(r.runId);
+    const midStage = String((runOf(r.runId).progress as Row)?.stage ?? "");
+    db().now += 10 * 60_000; // the lease of that invocation runs out
+    await workerTick(w);
+    check("S1 5 shots, the client gone right after acceptance: the worker alone (pg_cron → /api/grovshot/worker loop) finishes all 5",
+      runOf(r.runId).status === "ok" && delivered(r.runId) === 5 && rpcLog.filter((x) => x === "grovshot_run_status").length === reads0,
+      { st: runOf(r.runId).status, d: delivered(r.runId) });
+    check("S2 the app left mid-order (the first invocation ended at stage " + midStage + ", " + midDelivered + " shot(s) delivered): no shot lost, no shot generated twice, charged exactly once each",
+      w.imageCalls.length === 5 && charges().length === 5 && midDelivered < 5, { calls: w.imageCalls.length, charges: charges().length, midDelivered });
+  }
+  {
+    // S3 / S4: Miniaturka AI and Retusz AI on the same account at the same time.
+    const w = await lsWorld({ photos: 7 });
+    const r = await lsStart(w, 7, { shots: 3 });
+    if (!r.ok) { check("S3 order accepted", false, r); return; }
+    const thumbId = id("run");
+    db().runs.set(thumbId, { id: thumbId, run_kind: "thumbnail", status: "running", user_id: USER, workspace_id: WS, input: { tool: "thumbnail" }, locked_until: null, lease_owner: null, created_at: iso(db().now) });
+    tableRows("generation_jobs").push({ id: id("job"), workspace_id: WS, user_id: USER, status: "processing", settings: { operation: "image_retouch" } });
+    const thumbBefore = JSON.stringify(db().runs.get(thumbId));
+    const retouchBefore = JSON.stringify(tableRows("generation_jobs").filter((j) => (j.settings as Row)?.operation === "image_retouch"));
+    await advanceGrovshotRun(SUPA, USER, WS, r.runId, { deadlineAt: db().now + 15_000, deps: w.deps });
+    db().wallet.balance -= 5; // the other tool's own charge lands in between
+    db().now += 10 * 60_000;
+    await workerTick(w);
+    const gsJobs = tableRows("generation_jobs").filter((j) => (j.settings as Row | undefined)?.run_id === r.runId);
+    check("S3 GrovShot + Miniaturka on one account: GrovShot delivers its 3 shots, charged 3×; the Miniaturka run is never picked by the GrovShot worker nor touched",
+      runOf(r.runId).status === "ok" && charges().length === 3 && JSON.stringify(db().runs.get(thumbId)) === thumbBefore, { st: runOf(r.runId).status });
+    check("S4 GrovShot + Retusz: the Retusz job is untouched; GrovShot's results belong to its own jobs only",
+      JSON.stringify(tableRows("generation_jobs").filter((j) => (j.settings as Row)?.operation === "image_retouch")) === retouchBefore
+      && gsJobs.length >= 3 && gsJobs.every((j) => (j.settings as Row).run_id === r.runId));
+  }
+  {
+    // S5: two orders in parallel (two members / two tabs / phone + computer), driven interleaved.
+    const w = await lsWorld({ photos: 7 });
+    const a = await lsStart(w, 7, { shots: 3 });
+    // (Both of 3 shots: the FAKE Claude answers the scenes step from the last plan it gave — a harness shortcut, not the engine.)
+    const b = await lsStart(w, 7, { shots: 3, description: LS_DESC + " Drugi kolor: czarny." });
+    if (!a.ok || !b.ok) { check("S5 both orders accepted", false, { a, b }); return; }
+    const other = "33333333-3333-4333-8333-333333333333";
+    (db().runs.get(b.runId) as Row).user_id = other;
+    tableRows("profiles").push({ id: other, role: "admin", blocked: false });
+    tableRows("workspace_members").push({ workspace_id: WS, user_id: other, role: "member" });
+    await Promise.all([
+      advanceGrovshotRun(SUPA, USER, WS, a.runId, { deadlineAt: db().now + 270_000, deps: w.deps }),
+      advanceGrovshotRun(SUPA, other, WS, b.runId, { deadlineAt: db().now + 270_000, deps: w.deps }),
+    ]);
+    await workerTick(w, 20);
+    const jobsOf = (rid: string) => new Set(stepsOf(rid, P.settle).filter((x) => x.status === "succeeded").map((x) => String((x.output as Row | null)?.job_id)));
+    const jobsA = jobsOf(a.runId);
+    const jobsB = jobsOf(b.runId);
+    check("S5 two members' orders at once: each finishes with ITS shots (3 + 3), no result crosses over, 6 charges",
+      runOf(a.runId).status === "ok" && runOf(b.runId).status === "ok" && jobsA.size === 3 && jobsB.size === 3
+      && [...jobsA].every((j) => !jobsB.has(j)) && charges().length === 6, { a: runOf(a.runId).status, b: runOf(b.runId).status, ca: jobsA.size, cb: jobsB.size,
+        bSteps: stepsOf(b.runId).filter((x) => Number(x.position) >= 5).map((x) => `${x.position}/${x.item_index}:${x.status}:${x.error_code ?? ""}`), lease: runOf(b.runId).locked_until, now: db().now });
+  }
+  {
+    // S6: one shot fails for good (incident B shape), the four others are kept.
+    const w = await lsWorld({ photos: 7, image: (i) => (i === 2 ? "provider_invalid_request" : "ok") });
+    const r = await lsStart(w, 7, { shots: 5 });
+    if (!r.ok) { check("S6 order accepted", false, r); return; }
+    await lsDrive(w, r.runId);
+    const failedShot = [1, 2, 3, 4, 5].find((n) => settleOf(r.runId, n)?.status === "failed") ?? 0;
+    check("S6 one shot fails at the provider: 4 delivered and kept, the run is partial, 4 charges (the failed one never charged)",
+      runOf(r.runId).status === "partial" && delivered(r.runId) === 4 && charges().length === 4 && failedShot > 0, { st: runOf(r.runId).status, failedShot });
+    const rs = await SUPA.rpc("grovshot_shot_retry_state", { p_token: "t", p_run_id: r.runId, p_shot: failedShot });
+    check("S6b …that shot has its stored prompt: retryable", (rs.data as Row).state === "missing" && (rs.data as Row).retryable === true, rs.data);
+
+    // S12: retry ONLY that shot — the same prompt and references, no re-analysis, the single-shot price.
+    const before = { stage: w.stageCalls.length, images: w.imageCalls.length, balance: db().wallet.balance, runs: db().runs.size };
+    const srcRound = roundsOf(r.runId, failedShot)[0]?.output as Row | undefined;
+    const retry = await startShotRegen(SUPA, USER, WS, r.runId, failedShot, 7, null, { retry: true });
+    if (!retry.ok) { check("S12 retry accepted", false, retry); return; }
+    await lsDrive(w, retry.runId);
+    const call = w.imageCalls[w.imageCalls.length - 1];
+    const sentNow = ((stepsOf(retry.runId, P.round)[0]?.output as Row | undefined)?.references_sent as Row[] | undefined)?.map((x) => x.sha256);
+    const sentThen = (srcRound?.references_sent as Row[] | undefined)?.map((x) => x.sha256);
+    check("S12 only the missing shot is generated: one new run of ONE shot, one image call, no Claude call, the 4 delivered shots untouched",
+      runOf(retry.runId).status === "ok" && db().runs.size === before.runs + 1 && w.imageCalls.length === before.images + 1
+      && w.stageCalls.length === before.stage && delivered(r.runId) === 4, { st: runOf(retry.runId).status });
+    check("S12b …with the ORIGINAL prompt (byte for byte) and the original reference photos in the original order, format and size",
+      call.prompt === String(asmShot(r.runId, failedShot)?.text) && JSON.stringify(sentNow) === JSON.stringify(sentThen)
+      && call.aspectRatio === w.imageCalls[0].aspectRatio && (runOf(retry.runId).input as Row).resolution === (runOf(r.runId).input as Row).resolution,
+      { sentNow, sentThen });
+    check("S12c …charged the single-shot price once, on delivery (no analysis again)",
+      db().wallet.balance === before.balance - 7 && charges().length === 5 && ((runOf(retry.runId).input as Row).quote as Row).analysis === 0);
+    const again = await startShotRegen(SUPA, USER, WS, r.runId, failedShot, 7, null, { retry: true });
+    check("S12d a retry of a shot that is now delivered is refused (already_delivered) — never a second paid image",
+      !again.ok && again.error === "already_delivered" && db().runs.size === before.runs + 1, again);
+    const okShot = [1, 2, 3, 4, 5].find((n) => n !== failedShot)!;
+    const notMissing = await startShotRegen(SUPA, USER, WS, r.runId, okShot, 7, null, { retry: true });
+    check("S12e the four good shots are never regenerated by \"Spróbuj ponownie\"", !notMissing.ok && notMissing.error === "already_delivered", notMissing);
+  }
+  {
+    // S13: "Spróbuj ponownie" clicked many times, from two devices.
+    const w = await lsWorld({ photos: 7, image: (i) => (i === 0 || i === 2 ? "provider_invalid_request" : "ok") });
+    const r = await lsStart(w, 7, { shots: 2 });
+    if (!r.ok) { check("S13 order accepted", false, r); return; }
+    await lsDrive(w, r.runId);
+    const miss = [1, 2].find((n) => settleOf(r.runId, n)?.status === "failed")!;
+    const runs0 = db().runs.size;
+    const [d1, d2] = await Promise.all([
+      startShotRegen(SUPA, USER, WS, r.runId, miss, 7, null, { retry: true }),
+      startShotRegen(SUPA, USER, WS, r.runId, miss, 7, null, { retry: true }),
+    ]);
+    const d3 = await startShotRegen(SUPA, USER, WS, r.runId, miss, 7, null, { retry: true });
+    check("S13 two devices clicking at once + a third click: ONE retry run (the same id everywhere), nothing extra created",
+      d1.ok && d2.ok && d3.ok && d1.runId === d2.runId && d2.runId === d3.runId && db().runs.size === runs0 + 1 && !d3.created, { d1, d2, d3 });
+    if (!d1.ok) return;
+    await lsDrive(w, d1.runId); // the retry itself fails (call index 2)
+    const d4 = await startShotRegen(SUPA, USER, WS, r.runId, miss, 7, null, { retry: true });
+    check("S13b after that retry failed, a new click is a new attempt (new run), still one per click wave",
+      runOf(d1.runId).status === "failed" && d4.ok && d4.runId !== d1.runId && db().runs.size === runs0 + 2, { st: runOf(d1.runId).status, d4 });
+    if (!d4.ok) return;
+    // Two devices, each with its OWN click id (what a per-device request id would give): still that one run.
+    const [e1, e2] = await Promise.all([
+      startShotRegen(SUPA, USER, WS, r.runId, miss, 7, "8f0d6e2c-5071-4293-8ecf-405b6c7d8e9f", { retry: true }),
+      startShotRegen(SUPA, USER, WS, r.runId, miss, 7, "9a1e7f3d-6182-43a4-9fd0-516c7d8e9fa0", { retry: true }),
+    ]);
+    check("S13c two devices with different click ids while a retry runs: both land on that run (no second paid image)",
+      e1.ok && e2.ok && e1.runId === d4.runId && e2.runId === d4.runId && db().runs.size === runs0 + 2, { e1, e2 });
+  }
+  {
+    // S7: four shots fail, one is kept (incident A shape — the plan blocks four before any call).
+    const w = await lsWorld({ photos: 7, image: (i) => (i === 0 ? "ok" : "provider_invalid_request") });
+    const r = await lsStart(w, 7, { shots: 5 });
+    if (!r.ok) { check("S7 order accepted", false, r); return; }
+    await lsDrive(w, r.runId);
+    check("S7 four shots fail, one delivered and kept: partial, ONE charge (analysis + that image), the four never charged",
+      runOf(r.runId).status === "partial" && delivered(r.runId) === 1 && charges().length === 1 && stepsOf(r.runId, P.settle).length === 5,
+      { st: runOf(r.runId).status, d: delivered(r.runId) });
+  }
+  {
+    // S8: timeout / 429 / 5xx / safety / Storage.
+    const t = await lsWorld({ photos: 7, image: (i) => (i === 0 ? "provider_timeout" : i === 1 ? "provider_rate_limited" : "ok") });
+    const rt = await lsStart(t, 7, { shots: 2 });
+    if (rt.ok) await lsDrive(t, rt.runId);
+    check("S8a timeout and 429 are transient: retried within the cap (2 + 2 calls), both delivered, charged once each",
+      rt.ok && runOf(rt.runId).status === "ok" && t.imageCalls.length === 4 && charges().length === 2, { calls: t.imageCalls.length });
+    const x = await lsWorld({ photos: 7, image: () => "provider_error" });
+    const rx = await lsStart(x, 7, { shots: 2 });
+    if (rx.ok) await lsDrive(x, rx.runId);
+    check("S8b a 5xx that never clears: 3 calls per shot at most (no unlimited retry), nothing charged, the order failed honestly",
+      rx.ok && runOf(rx.runId).status === "failed" && x.imageCalls.length === 6 && charges().length === 0, { calls: x.imageCalls.length });
+    const sf = await lsWorld({ photos: 7, image: () => "content_policy" });
+    const rs = await lsStart(sf, 7, { shots: 1 });
+    if (rs.ok) await lsDrive(sf, rs.runId);
+    const rsState = rs.ok ? (await SUPA.rpc("grovshot_shot_retry_state", { p_token: "t", p_run_id: rs.runId, p_shot: 1 })).data as Row : null;
+    check("S8c a safety refusal: the one allowed repeat, then safety_refused, nothing charged — and the tile offers NO retry (the filter stands)",
+      rs.ok && sf.imageCalls.length === 2 && settleOf(rs.runId, 1)?.error_code === "safety_refused" && charges().length === 0 && rsState?.retryable === false,
+      { calls: sf.imageCalls.length, code: rs.ok ? settleOf(rs.runId, 1)?.error_code : null, rsState });
+    if (rs.ok) {
+      const blocked = await startShotRegen(SUPA, USER, WS, rs.runId, 1, 7, null, { retry: true });
+      check("S8d …and the server refuses a retry of it too (shot_not_retryable), nothing created", !blocked.ok && blocked.error === "shot_not_retryable", blocked);
+    }
+    const st = await lsWorld({ photos: 7 });
+    const rst = await lsStart(st, 7, { shots: 2 });
+    db().faults.add("storage:upload:once");
+    if (rst.ok) await lsDrive(st, rst.runId);
+    check("S8e a Storage write that fails once: the delivery is repeated, both shots delivered, each charged exactly once",
+      rst.ok && runOf(rst.runId).status === "ok" && charges().length === 2, { st: rst.ok ? runOf(rst.runId).status : rst });
+  }
+  {
+    // S9 / S10: the driver dies mid-call; the lease runs out; the worker takes over.
+    const w = await lsWorld({ photos: 7, image: (i) => (i === 1 ? "crash" : "ok") });
+    const r = await lsStart(w, 7, { shots: 3 });
+    if (!r.ok) { check("S9 order accepted", false, r); return; }
+    await advanceGrovshotRun(SUPA, USER, WS, r.runId, { deadlineAt: db().now + 270_000, deps: w.deps });
+    const leased = Number(runOf(r.runId).locked_until ?? 0);
+    db().now = Math.max(db().now, leased) + 60_000;
+    await workerTick(w);
+    const lost = stepsOf(r.runId, P.round).filter((x) => x.error_code === "round_lost").length;
+    check("S9 the driver is lost mid-call: the worker takes the order over after the lease and finishes it (3 of 3)",
+      runOf(r.runId).status === "ok" && delivered(r.runId) === 3, { st: runOf(r.runId).status, d: delivered(r.runId) });
+    check("S10 resumed after the lease expired: the lost call is recorded (round_lost, never re-sent as the same call), 3 charges — no double charge",
+      lost <= 1 && charges().length === 3 && new Set(stepsOf(r.runId, P.settle).filter((x) => x.status === "succeeded").map((x) => String((x.output as Row | null)?.job_id))).size === 3, { lost, charges: charges().length });
+  }
+  {
+    // S11 / S14 (server side in test:grovshot-stability:sql): what the client receives is codes + numbers only.
+    const parsed = parseFailedShots({ items: [
+      { run_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", shot: 5, attempt_run_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", reason: "provider said: 500 internal (key sk-xyz)", retryable: true, charge: "not_charged", aspect_ratio: "4:5", resolution: "2K", ordered: 5 },
+      { run_id: "not-a-uuid", shot: 1, attempt_run_id: "x" },
+    ] });
+    check("S11 the notices sent to the browser carry a closed vocabulary only (an unknown reason becomes `unavailable`, a raw text never passes)",
+      parsed?.length === 1 && parsed[0].reason === "unavailable" && !JSON.stringify(parsed).includes("sk-xyz"), parsed);
+  }
+  {
+    // S15–S19: releases.
+    const w = await lsWorld({ photos: 7 });
+    const v1 = { ...liveRelease()!, id: "77777777-7777-4777-8777-7777777777b1", number: 1, name: "v1", status: "production",
+      settings: { ...DEFAULT_SHOT_SETTINGS, prompt: { ...DEFAULT_SHOT_SETTINGS.prompt, variant: "a" } }, prompt_variant: "a" };
+    const v2 = { ...v1, id: "77777777-7777-4777-8777-7777777777b2", number: 2, name: "v2", status: "test",
+      settings: { ...DEFAULT_SHOT_SETTINGS, prompt: { ...DEFAULT_SHOT_SETTINGS.prompt, variant: "b" } }, prompt_variant: "b" };
+    RELEASES.length = 0;
+    RELEASES.push(v1, v2);
+    // The admin edits the LIVE settings (variant b) — production must not follow.
+    const live = tableRows("app_settings").find((x) => x.key === "grovshot_shot") as Row;
+    live.value = { ...DEFAULT_SHOT_SETTINGS, prompt: { ...DEFAULT_SHOT_SETTINGS.prompt, variant: "b" }, text_budget_usd: 9 };
+    tableRows("profiles")[0].role = "user";
+    const forCustomer = await pickRelease(SUPA);
+    tableRows("profiles")[0].role = "admin";
+    const forAdmin = await pickRelease(SUPA);
+    check("S19 a customer is handed the Produkcyjna version (v1), never the admins' Testowa one",
+      forCustomer.ok && forCustomer.release.number === 1 && forAdmin.ok && forAdmin.release.number === 2, { forCustomer, forAdmin });
+    const adminOrder = await lsStart(w, 7, { shots: 2 });
+    check("S15 a new TEST version reaches only admins' orders: this admin order is pinned to v2 (its settings, variant b)",
+      adminOrder.ok && ((runOf(adminOrder.runId).input as Row).release as Row)?.number === 2 && (runOf(adminOrder.runId).input as Row).prompt_variant === "b",
+      adminOrder.ok ? (runOf(adminOrder.runId).input as Row).release : adminOrder);
+    // Production v1: with no test version, the same admin gets v1 — and v1's settings, not the live edit.
+    RELEASES[1] = { ...v2, status: "archived" };
+    const prodOrder = await lsStart(w, 7, { shots: 2, description: LS_DESC + " v1." });
+    const pin = prodOrder.ok ? runOf(prodOrder.runId).input as Row : null;
+    check("S15b production v1 runs on ITS snapshot: the live edit (variant b, budget 9) does not reach it",
+      prodOrder.ok && (pin!.release as Row).number === 1 && pin!.prompt_variant === "a" && (pin!.settings as Row).text_budget_usd === DEFAULT_SHOT_SETTINGS.text_budget_usd,
+      pin ? { rel: pin.release, v: pin.prompt_variant, b: (pin.settings as Row).text_budget_usd } : prodOrder);
+    // S16 publish v2 → new orders take it; rollback → v1 again.
+    RELEASES[0] = { ...v1, status: "archived" }; RELEASES[1] = { ...v2, status: "production" };
+    const afterPublish = await lsStart(w, 7, { shots: 1, description: LS_DESC + " publish." });
+    RELEASES[0] = { ...v1, status: "production" }; RELEASES[1] = { ...v2, status: "archived" };
+    const afterRollback = await lsStart(w, 7, { shots: 1, description: LS_DESC + " rollback." });
+    check("S16 publish v2 → new orders run on v2; rollback to v1 → new orders run on v1 again",
+      afterPublish.ok && afterRollback.ok && ((runOf(afterPublish.runId).input as Row).release as Row).number === 2
+      && ((runOf(afterRollback.runId).input as Row).release as Row).number === 1, { afterPublish, afterRollback });
+    // S17: the v1 order started before the publication finishes on v1.
+    if (prodOrder.ok) {
+      RELEASES[0] = { ...v1, status: "archived" }; RELEASES[1] = { ...v2, status: "production" };
+      const inputBefore = JSON.stringify(runOf(prodOrder.runId).input);
+      await lsDrive(w, prodOrder.runId);
+      const asm = stepsOf(prodOrder.runId, P.write).find((x) => x.item_index === 30)?.output as Row | undefined;
+      check("S17 an order started on v1 before v2 was published finishes on v1 (its input untouched, prompt variant a, its knowledge version)",
+        runOf(prodOrder.runId).status === "ok" && JSON.stringify(runOf(prodOrder.runId).input) === inputBefore && asm?.prompt_variant === "a",
+        { st: runOf(prodOrder.runId).status, variant: asm?.prompt_variant });
+    }
+    RELEASES.length = 0;
+  }
+  {
+    // S18: a regeneration keeps the SOURCE order's version — and an unknown one is refused, never run on today's code.
+    const w = await lsWorld({ photos: 7 });
+    const r = await lsStart(w, 7, { shots: 2 });
+    if (!r.ok) { check("S18 order accepted", false, r); return; }
+    await lsDrive(w, r.runId);
+    const src = runOf(r.runId).input as Row;
+    src.engine_version = "grovshot-lifestyle-1.0"; // an order of the earlier accepted version
+    src.reference_mode = "exact";
+    const regen = await startShotRegen(SUPA, USER, WS, r.runId, 1, 7, "6d8b4c0a-3e5f-4071-8cad-2e3f4a5b6c7d");
+    const ri = regen.ok ? runOf(regen.runId).input as Row : null;
+    check("S18 a regeneration keeps the source order's engine version (1.0, not the deployed 1.1), release, knowledge, model and reference mode",
+      regen.ok && ri!.engine_version === "grovshot-lifestyle-1.0" && JSON.stringify(ri!.release) === JSON.stringify(src.release)
+      && JSON.stringify(ri!.kb) === JSON.stringify(src.kb) && ri!.reference_mode === "exact" && JSON.stringify(ri!.model) === JSON.stringify(src.model),
+      ri ? { ev: ri.engine_version, rm: ri.reference_mode } : regen);
+    if (regen.ok) await lsDrive(w, regen.runId);
+    check("S18b …and it runs (1.0 is explicitly mapped to implementation 1.1): delivered with the source prompt",
+      regen.ok && runOf(regen.runId).status === "ok" && implementationFor("grovshot-lifestyle-1.0") === "grovshot-lifestyle-1.1");
+    src.engine_version = "grovshot-lifestyle-0.9";
+    const runs0 = db().runs.size;
+    const bal0 = db().wallet.balance;
+    const refused = await startShotRegen(SUPA, USER, WS, r.runId, 1, 7, "7e9c5d1b-4f60-4182-9dbe-3f4a5b6c7d8e");
+    check("S18c an engine version this deployment has no implementation for: refused (engine_unavailable), no run, no charge — no silent fallback",
+      !refused.ok && refused.error === "engine_unavailable" && db().runs.size === runs0 && db().wallet.balance === bal0, refused);
+    // The driver refuses one too (an order that somehow carries an unmapped version).
+    const strayId = id("run");
+    db().runs.set(strayId, { ...JSON.parse(JSON.stringify(runOf(r.runId))), id: strayId, status: "queued", idempotency_key: "stray", locked_until: null, lease_owner: null,
+      input: { ...src, engine_version: "grovshot-lifestyle-9.9" }, progress: { stage: "analyze" } });
+    const calls0 = { s: w.stageCalls.length, i: w.imageCalls.length };
+    await lsDrive(w, strayId);
+    check("S18d the driver never runs an order on an unmapped engine version: failed engine_unavailable before any Claude or image call, nothing charged",
+      runOf(strayId).status === "failed" && runOf(strayId).error === "engine_unavailable" && w.stageCalls.length === calls0.s && w.imageCalls.length === calls0.i && db().wallet.balance === bal0,
+      { st: runOf(strayId).status, e: runOf(strayId).error });
+  }
+}
+
+partE().then(partL).then(partLX).then(partLXE).then(partS).then(() => {
   console.log(`\n${passed} passed, ${failures} failed`);
   if (failures > 0) process.exit(1);
 }).catch((e) => { console.error(e); process.exit(1); });

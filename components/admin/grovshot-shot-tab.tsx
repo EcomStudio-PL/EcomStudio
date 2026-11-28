@@ -8,6 +8,8 @@ import { ShotQualityPanel } from "@/components/admin/grovshot-shot-quality";
 import { readQuality } from "@/lib/server/grovshot-shot/quality";
 import { readShotOrders } from "@/lib/server/grovshot-shot/orders";
 import { ShotOrdersList } from "@/components/admin/grovshot-shot-orders";
+import { readEngineVersions } from "@/lib/server/grovshot-shot/versions";
+import { EngineVersionsPanel } from "@/components/admin/grovshot-versions";
 
 /**
  * GROVBASE SHOT — the lifestyle engine's admin tabs on the GrovShot tool page:
@@ -24,8 +26,19 @@ import { ShotOrdersList } from "@/components/admin/grovshot-shot-orders";
 type T = (key: string, values?: Record<string, string | number>) => string;
 
 export async function GrovshotShotTab({ supabase, t, view }: {
-  supabase: Awaited<ReturnType<typeof createClient>>; t: T; view: "kb" | "tests" | "quality" | "orders";
+  supabase: Awaited<ReturnType<typeof createClient>>; t: T; view: "kb" | "tests" | "quality" | "orders" | "versions";
 }) {
+  if (view === "versions") {
+    const data = await readEngineVersions(supabase);
+    return (
+      <div className="space-y-4" data-grovshot-shot-admin="versions">
+        <Card className="p-4 sm:p-5">
+          <CardHeader title={t("gsver.title")} sub={t("gsver.sub")} />
+          <div className="pt-4">{data ? <EngineVersionsPanel data={data} /> : <p className="text-sm text-danger">{t("gsver.unreadable")}</p>}</div>
+        </Card>
+      </div>
+    );
+  }
   if (view === "orders") {
     const rows = await readShotOrders(supabase);
     return (

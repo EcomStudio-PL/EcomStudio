@@ -62,6 +62,20 @@ export type RunSummary = {
   experimentEstimateMicros: number | null;
   /** Whether any step carries an observed network-boundary payload. */
   hasBoundary: boolean;
+  /** STABILITY & VERSIONS (28.11.2026) — what an admin needs to read an order at a glance. */
+  diag?: RunDiagnostics;
+};
+
+export type RunDiagnostics = {
+  /** The engine release the order is bound to (null = started before version control). */
+  release: { id: string; number: number } | null;
+  failed: number;
+  /** Every shot that was not delivered: its settlement code and how many image calls it made. */
+  failures: { shot: number; code: string; calls: number }[];
+  credits: number;
+  /** Charges that went through the ledger (one per delivered shot). */
+  charges: number;
+  worker: { state: "driving" | "waiting" | "finished"; leaseUntil: string | null; invocations: number; updatedAt: string | null };
 };
 
 /** Prompt B of one shot (13.11.2026), rebuilt from the order's stored card,
