@@ -1,4 +1,5 @@
 "use client";
+import { FailedShotTile, failedAspect, useFailedShots } from "@/components/genv3/grovshot-failed";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/lib/notify";
 import {
@@ -76,7 +77,11 @@ const DENSITY_KEY = "grovbase.gallery.density";
 export function GenerationGallery({
   initialItems, initialCursor, freshItems, onFresh, pendingCount, pendingRatio,
   models, balance, onBalance, onAbsorb, operation, tool, emptyTitle, emptyBody, guideTool, inflight, shotAdmin, sessionFilter = false,
+  failedShots = false,
 }: {
+  /** GrovShot: show the server's notices of shots that were not delivered
+   *  (components/genv3/grovshot-failed.tsx) as tiles in this gallery. */
+  failedShots?: boolean;
   /** Offer the session-type filter (Wszystkie / Sesja reklamowa / Sesja
    *  lifestyle). Off by default: GrovBase Shot makes one scenario (lifestyle),
    *  so two of those chips would offer a session nobody can order. An
@@ -175,6 +180,9 @@ export function GenerationGallery({
     setTimeout(() => onFresh((prev) => prev.map((p) => (ids.has(p.assetId) ? { ...p, fresh: false } : p))), FRESH_MS);
   }, [onFresh]);
   const tilesInGrid = isDefault && view === "grid";
+  // GrovShot's notices of undelivered shots: refreshed whenever an in-progress tile finishes.
+  const failed = useFailedShots(failedShots, tiles.filter((x) => x.resolved).length + freshItems.length);
+  const failedInGrid = failedShots && tilesInGrid ? failed.items : [];
 
   // THE TOOL'S GUIDE: its tutorial (button + first-visit dialog) and the
   // example effects that stand in for an empty gallery. Asked for after this
@@ -866,7 +874,14 @@ export function GenerationGallery({
       )}
 
       {!tilesInGrid && <InflightRow tiles={tiles} onSettled={settle} />}
-      {merged.length === 0 && pendingCount === 0 && (tiles.length === 0 || !tilesInGrid) && !loading ? (
+      {failedShots && !tilesInGrid && failed.items.length > 0 && (
+        <div data-failed-row className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {failed.items.map((f) => (
+            <FailedShotTile key={`failed-${f.runId}-${f.shot}`} item={f} aspect={failedAspect(f)} onGone={failed.drop} onReload={() => void failed.reload()} />
+          ))}
+        </div>
+      )}
+      {merged.length === 0 && pendingCount === 0 && (tiles.length === 0 || !tilesInGrid) && failedInGrid.length === 0 && !loading ? (
         // Nothing to show. On a tool with a guide, and only when there truly
         // are no results (not a filter hiding them, not a failed read, not a
         // page still to load), the tool's example effects take this place.
@@ -905,6 +920,11 @@ export function GenerationGallery({
           {tilesInGrid && tiles.map((tile) => (
             <div key={`inflight-${tile.id}`} style={grid.itemStyle(tileAspect(tile))} className="min-w-0">
               <InflightTileView tile={tile} aspect={tileAspect(tile)} onSettled={settle} />
+            </div>
+          ))}
+          {failedInGrid.map((f) => (
+            <div key={`failed-${f.runId}-${f.shot}`} style={grid.itemStyle(failedAspect(f))} className="min-w-0">
+              <FailedShotTile item={f} aspect={failedAspect(f)} onGone={failed.drop} onReload={() => void failed.reload()} />
             </div>
           ))}
           {Array.from({ length: pendingCount }, (_, i) => (

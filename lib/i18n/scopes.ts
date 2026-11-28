@@ -135,6 +135,7 @@ const admin = [
   "grovnewsAdm",
   "gsp",
   "gss",
+  "gsver",
   "health",
   "history",
   "iceAdmin",

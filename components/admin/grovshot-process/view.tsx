@@ -94,6 +94,21 @@ export function ProcessView({ runId, initialShot }: { runId: string; initialShot
           {loading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />}
         </button>
       </header>
+      {data?.run.diag && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-surface px-3 py-1.5 text-[11.5px] text-muted" data-gsp-diag>
+          <span>{t("gsp.diag.release")}: <b className="text-ink">{data.run.diag.release ? `v${data.run.diag.release.number}` : t("gsp.diag.unpinned")}</b></span>
+          <span>{t("gsp.diag.run")}: <span className="font-mono text-ink">{data.run.id}</span></span>
+          <span>{t("gsp.diag.counts", { ordered: data.run.ordered, delivered: data.run.delivered, failed: data.run.diag.failed })}</span>
+          <span>{t("gsp.diag.worker")}: <b className="text-ink">{t(`gsp.diag.workerState.${data.run.diag.worker.state}`)}</b>
+            {" · "}{t("gsp.diag.invocations", { n: data.run.diag.worker.invocations })}</span>
+          <span>{t("gsp.diag.credits", { credits: data.run.diag.credits, charges: data.run.diag.charges })}</span>
+          <span>{t("gsp.diag.cost")}: {usd(data.run.costMicros)}{data.run.costUnknown ? " +?" : ""}</span>
+          <span>{t("gsp.diag.times", { start: new Date(data.run.createdAt).toLocaleString(), end: data.run.finishedAt ? new Date(data.run.finishedAt).toLocaleString() : "—" })}</span>
+          {data.run.diag.failures.length > 0 && (
+            <span className="text-danger">{t("gsp.diag.failures")}: {data.run.diag.failures.map((f) => `#${f.shot} ${f.code} (${t("gsp.diag.calls", { n: f.calls })})`).join(" · ")}</span>
+          )}
+        </div>
+      )}
       {data && !data.run.hasBoundary && (
         <p className="flex items-center gap-1.5 border-b border-warning/40 bg-[rgb(var(--warning)/0.08)] px-3 py-1.5 text-[11.5px]">
           <AlertTriangle size={13} className="text-warning" aria-hidden /> {t("gsp.noBoundaryRun")}

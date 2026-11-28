@@ -47,7 +47,8 @@ export async function POST(request: Request) {
       : result.error === "concurrency_limit" || result.error === "too_many_runs" || result.error === "rate_limited" || result.error === "analysis_limit" ? 429
         : result.error === "engine_v1" || result.error === "price_changed" ? 409
           : result.error === "prompt_unconfigured" || result.error === "model_unavailable" || result.error === "analysis_unavailable" || result.error === "config_invalid"
-            || result.error === "knowledge_unpublished" || result.error === "knowledge_unreadable" ? 503
+            || result.error === "knowledge_unpublished" || result.error === "knowledge_unreadable"
+            || result.error === "engine_unavailable" || result.error === "engine_unconfigured" ? 503
             : 400;
   // Blockers name configuration for an admin; a customer gets the code only.
   const { blockers: _blockers, ...safe } = result as typeof result & { blockers?: string[] };

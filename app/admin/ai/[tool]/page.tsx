@@ -153,6 +153,7 @@ export default async function ToolWorkspace({ params, searchParams }: {
       {tab === "shot_tests" && row.key === "prompts" && <GrovshotShotTab supabase={supabase} t={t} view="tests" />}
       {tab === "shot_quality" && row.key === "prompts" && <GrovshotShotTab supabase={supabase} t={t} view="quality" />}
       {tab === "shot_orders" && row.key === "prompts" && <GrovshotShotTab supabase={supabase} t={t} view="orders" />}
+      {tab === "shot_versions" && row.key === "prompts" && <GrovshotShotTab supabase={supabase} t={t} view="versions" />}
       {tab === "guide" && isGuideTool(row.key) && <ToolGuideSection tool={row.key} supabase={supabase} />}
     </div>
   );
