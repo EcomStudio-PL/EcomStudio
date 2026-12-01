@@ -1,3 +1,4 @@
+import { creditRevenue } from "@/lib/server/credit-revenue";
 import { createClient } from "@/lib/supabase/server";
 import { getDictionary } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/t";
@@ -17,9 +18,12 @@ export default async function AdminServices() {
       .select("entity_type, old_values, new_values, created_at, changed_by:profiles(email)")
       .order("created_at", { ascending: false }).limit(20),
   ]);
+  // Pricing V3: margins against what the cheapest credit on sale really brings
+  // in (net of VAT, per plan and period, top-ups) — not the old fixed 19 zł/100.
+  const revenue = await creditRevenue(supabase);
   const b = (billing?.value ?? {}) as { price_per_100_credits?: number; usd_to_pln?: number };
-  const plnPerCredit = (b.price_per_100_credits ?? 19) / 100;
-  const usdToPln = b.usd_to_pln ?? 4.0;
+  const plnPerCredit = revenue.lowest?.netPln ?? (b.price_per_100_credits ?? 19) / 100;
+  const usdToPln = revenue.usdToPln;
 
   return (
     <div>

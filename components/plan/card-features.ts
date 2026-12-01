@@ -26,7 +26,7 @@
  * is simply not shown in that language. No document, or a broken one → the
  * code default below, which renders exactly the cards as they were.
  */
-import { CARD_GROUPS, featureOn, planPresentation, type Availability, type FeatureKey } from "./pricing-config";
+import { CARD_GROUPS, NOT_ADVERTISED, featureOn, planPresentation, type Availability, type FeatureKey } from "./pricing-config";
 
 export const CARD_LOCALES = ["pl", "en", "de"] as const;
 export type CardLocale = (typeof CARD_LOCALES)[number];
@@ -63,6 +63,7 @@ export type PricingCardsDoc = { v: 1; plans: Record<string, PlanCardConfig> };
 export const CARD_FEATURES: readonly FeatureKey[] = [
   "noExpiry", "topups", "allTools", "customPrompts", "video", "quality", "library",
   "seats", "priority", "operator", "supportEmail", "supportDedicated", "commercial",
+  "toolGrovshot", "toolCreate", "toolPackshot", "toolThumbnail", "noWatermark", "regenerate", "inspirations",
 ];
 
 export const CARD_LIMITS = { text: 140, itemsPerGroup: 20, plans: 16, bytes: 64_000 } as const;
@@ -76,12 +77,13 @@ const CUSTOM_ID = /^c:[a-z0-9]{8}$/;
 
 export function defaultPlanCard(slug: string): PlanCardConfig {
   const highlights = planPresentation(slug).highlights;
-  const bound = (f: FeatureKey): CardItem => ({ id: `f:${f}`, feature: f, status: "auto" });
+  const bound = (f: FeatureKey): CardItem => ({ id: `f:${f}`, feature: f, status: "auto", ...(NOT_ADVERTISED.includes(f) ? { hidden: true } : {}) });
   return {
     groups: [
       { id: "highlights", items: highlights.map(bound) },
       ...CARD_GROUPS.map((g) => ({
         id: g.key as CardGroupId,
+        ...(g.key === "team" ? { hidden: true } : {}),
         items: g.features.filter((f) => !highlights.includes(f)).map(bound),
       })),
     ],

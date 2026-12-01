@@ -93,9 +93,11 @@ console.log("\nB. the lifestyle engine's start route (unchanged by this fix)");
   // order's version on a regeneration / retry; the start and regenerate routes
   // map the new codes; failed-shots is the notices route. lifestyle.ts is
   // unchanged (byte-identical: its hash below is still the accepted one).
+  // 01.12.2026 (Pricing V3, decided): start-shot.ts prices a regeneration at
+  // the single-shot regeneration rate (grovshot_regen_2k/4k), nothing else.
   const CENNIK_V2: Record<string, string> = {
     "lib/server/grovshot-v2/run.ts": "2341817a4a14d5acee0b81b86f8660bb8a72d94534060c0628be3d14c7cf5430",
-    "lib/server/grovshot-v2/start-shot.ts": "9506ca8a59e0485521aec6e38a176f92a414b1ade80ce775fbc67841ed393d1a",
+    "lib/server/grovshot-v2/start-shot.ts": "c079d021e35e44de74ae389248d01e2ee4a7645e83a8635bf0b8309bcdb3433c",
     "app/api/grovshot/runs/route.ts": "a867e208c05734b133fa183d957e90c8924b814f8218a5670a62558f0407bf7a",
     "app/api/grovshot/runs/[id]/regenerate/route.ts": "9abcdf38ebd50fba44b1e03bd060107b99dd6316fff43c8943e534989e91e662",
     "app/api/grovshot/failed-shots/route.ts": "24bf64b4a50e8c4523cc35e6d8d7c75f10216d416e4a1a9334825ddd7ab2daa9",

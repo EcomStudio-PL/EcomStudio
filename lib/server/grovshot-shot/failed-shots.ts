@@ -1,6 +1,6 @@
 import "server-only";
 import type { Client } from "@/lib/services/workspace";
-import { grovshotImagePrice, grovshotPrices } from "@/lib/server/tool-prices";
+import { grovshotPrices, grovshotRegenPrice } from "@/lib/server/tool-prices";
 import { readEngineState } from "@/lib/server/grovshot-v2/settings";
 
 /**
@@ -55,7 +55,7 @@ async function retryPrices(supabase: Client, sizes: string[]): Promise<Map<strin
   const out = new Map<string, number | null>();
   let state: Awaited<ReturnType<typeof readEngineState>> | null = null;
   for (const size of sizes) {
-    let unit = grovshotImagePrice(prices, size);
+    let unit = grovshotRegenPrice(prices, size);
     if (unit === null) {
       state ??= await readEngineState(supabase).catch(() => null);
       unit = state?.model?.pricing[size] ?? null;

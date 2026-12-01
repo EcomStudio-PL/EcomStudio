@@ -1,17 +1,17 @@
 /**
  * DOŁADOWANIE KREDYTÓW — ONE RATE CARD, PROGRESSIVE, IN CENTS.
  *
- * Approved 13.11.2026 (GrovBase_CENNIK_I_RENTOWNOSC_DO_AKCEPTACJI_2026-11-13):
+ * Pricing V3, approved 01.12.2026 (before: 13.11.2026 — $0.56/0.52/0.48/0.44):
  *
  *     credits in the purchase      USD per credit
- *     1st – 49th                   $0.56
- *     50th – 99th                  $0.52
- *     100th – 249th                $0.48
- *     250th and on                 $0.44
+ *     1st – 49th                   $0.79
+ *     50th – 99th                  $0.75
+ *     100th – 249th                $0.70
+ *     250th and on                 $0.66
  *
  * PROGRESSIVE, NOT RETROACTIVE. Every credit is priced by the band it falls
- * in, like a tax bracket: 100 credits = 49 × 0.56 + 50 × 0.52 + 1 × 0.48 =
- * $54.92. A retroactive discount would make 50 credits cheaper than 49 — this
+ * in, like a tax bracket: 100 credits = 49 × 0.79 + 50 × 0.75 + 1 × 0.70 =
+ * $76.91. A retroactive discount would make 50 credits cheaper than 49 — this
  * cannot, so the price only ever grows with the amount.
  *
  * The purchase limits are a technical decision (the approved document set no
@@ -25,16 +25,16 @@
 
 export const TOPUP_CURRENCY = "USD";
 /** Written on every order: which rate card priced it. */
-export const TOPUP_PRICING_VERSION = "topup-2026-11-13";
+export const TOPUP_PRICING_VERSION = "topup-2026-12-01";
 
 export const TOPUP_LIMITS = { min: 20, max: 5000, step: 1 } as const;
 
 /** Bands: `upTo` is the last credit (inclusive) priced at `cents`; null = no end. */
 export const TOPUP_BANDS: readonly { upTo: number | null; cents: number }[] = [
-  { upTo: 49, cents: 56 },
-  { upTo: 99, cents: 52 },
-  { upTo: 249, cents: 48 },
-  { upTo: null, cents: 44 },
+  { upTo: 49, cents: 79 },
+  { upTo: 99, cents: 75 },
+  { upTo: 249, cents: 70 },
+  { upTo: null, cents: 66 },
 ];
 
 /** Price of `credits` in cents, exact integer arithmetic. No range check. */
