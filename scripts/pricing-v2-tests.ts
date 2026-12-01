@@ -29,9 +29,9 @@ function check(name: string, ok: boolean, detail: unknown = "") {
 
 console.log("A. TOP-UPS");
 {
-  const PINS: [number, number][] = [[20, 1120], [49, 2744], [50, 2796], [99, 5344], [100, 5392], [249, 12544], [250, 12588]];
+  const PINS: [number, number][] = [[20, 1580], [49, 3871], [50, 3946], [99, 7621], [100, 7691], [249, 18121], [250, 18187], [5000, 331687]];
   for (const [n, cents] of PINS) check(`${n} credits = $${(cents / 100).toFixed(2)}`, topupCents(n) === cents, topupCents(n));
-  check("the approved example: 100 = 49 × 0.56 + 50 × 0.52 + 1 × 0.48", topupCents(100) === 49 * 56 + 50 * 52 + 48);
+  check("the approved example (Pricing V3): 100 = 49 × 0.79 + 50 × 0.75 + 1 × 0.70", topupCents(100) === 49 * 79 + 50 * 75 + 70);
   check("progressive, never retroactive: 50 costs more than 49, 100 more than 99, 250 more than 249",
     topupCents(50) > topupCents(49) && topupCents(100) > topupCents(99) && topupCents(250) > topupCents(249));
   let rising = true;
@@ -42,7 +42,7 @@ console.log("A. TOP-UPS");
     check(`${String(bad)} is refused`, !quoteTopup(bad).ok);
   }
   const q = quoteTopup(100);
-  check("a quote carries USD and the rate-card version", q.ok && q.currency === "USD" && q.version.length > 0 && q.amountCents === 5392);
+  check("a quote carries USD and the rate-card version", q.ok && q.currency === "USD" && q.version.length > 0 && q.amountCents === 7691);
 }
 
 console.log("B. SUBSCRIPTION INVOICES");

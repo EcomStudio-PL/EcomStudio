@@ -62,7 +62,7 @@ export const PLAN_PRESENTATION: Readonly<Record<string, PlanPresentation>> = {
     badgeKey: "pricing.plan.badge.pro",
     icon: Sparkles,
     tone: "pro",
-    highlights: ["noExpiry", "topups", "allTools", "priority"],
+    highlights: ["noExpiry", "topups", "allTools"],
   },
   agency: {
     // DISPLAY ONLY. The plan is `agency` everywhere money moves.
@@ -71,7 +71,7 @@ export const PLAN_PRESENTATION: Readonly<Record<string, PlanPresentation>> = {
     badgeKey: "pricing.plan.badge.business",
     icon: Gem,
     tone: "business",
-    highlights: ["noExpiry", "topups", "supportDedicated", "operator"],
+    highlights: ["noExpiry", "topups", "supportDedicated"],
   },
 };
 
@@ -133,7 +133,9 @@ export type Availability = "yes" | "soon" | "no";
 export type FeatureKey =
   | "creditsMonthly" | "creditPrice" | "noExpiry" | "topups"
   | "allTools" | "customPrompts" | "video" | "quality" | "library"
-  | "seats" | "priority" | "operator" | "supportEmail" | "supportDedicated" | "commercial";
+  | "seats" | "priority" | "operator" | "supportEmail" | "supportDedicated" | "commercial"
+  // Pricing V3 (01.12.2026): every tool as its own row, and what every plan exports.
+  | "toolGrovshot" | "toolCreate" | "toolPackshot" | "toolThumbnail" | "noWatermark" | "regenerate" | "inspirations";
 
 /**
  * Whether a feature is on a plan. Everything a plan really differs by comes
@@ -156,21 +158,27 @@ export function featureOn(key: FeatureKey, slug: string, caps: Record<string, nu
   }
 }
 
-/** The card's feature groups after the highlights, in order. */
+/** The card's feature groups after the highlights, in order.
+ *  Pricing V3: features that are not available yet (video, team seats, the
+ *  priority queue, operator mode) are not advertised. Their keys, labels and
+ *  capability flags stay — an admin can put them back on a card through the
+ *  card editor (CARD_FEATURES), and here once they ship. */
 export const CARD_GROUPS: readonly { key: string; titleKey: string; features: readonly FeatureKey[] }[] = [
-  { key: "tools", titleKey: "pricing.group.tools", features: ["allTools", "customPrompts", "video"] },
-  { key: "output", titleKey: "pricing.group.output", features: ["quality", "library"] },
+  { key: "tools", titleKey: "pricing.group.tools", features: ["toolGrovshot", "toolCreate", "toolPackshot", "toolThumbnail", "video"] },
+  { key: "output", titleKey: "pricing.group.output", features: ["customPrompts", "quality", "noWatermark", "regenerate", "inspirations", "library"] },
   { key: "team", titleKey: "pricing.group.team", features: ["seats", "priority", "operator"] },
   { key: "support", titleKey: "pricing.group.support", features: ["supportEmail", "supportDedicated", "commercial"] },
 ];
 
+/** Pricing V3: on the cards these are present but HIDDEN (not available yet —
+ *  the card editor can show them again); the comparison does not list them. */
+export const NOT_ADVERTISED: readonly FeatureKey[] = ["video", "seats", "priority", "operator"];
+
 /** The comparison table, grouped. The first `COMPARE_INITIAL_ROWS` show folded. */
 export const COMPARE_GROUPS: readonly { key: string; titleKey: string; rows: readonly FeatureKey[] }[] = [
   { key: "credits", titleKey: "pricing.compare.group.credits", rows: ["creditsMonthly", "creditPrice", "noExpiry", "topups"] },
-  { key: "imageTools", titleKey: "pricing.compare.group.imageTools", rows: ["allTools", "customPrompts"] },
-  { key: "video", titleKey: "pricing.compare.group.video", rows: ["video"] },
-  { key: "output", titleKey: "pricing.compare.group.output", rows: ["quality", "library"] },
-  { key: "team", titleKey: "pricing.compare.group.team", rows: ["seats", "priority", "operator"] },
+  { key: "imageTools", titleKey: "pricing.compare.group.imageTools", rows: ["toolGrovshot", "toolCreate", "toolPackshot", "toolThumbnail"] },
+  { key: "output", titleKey: "pricing.compare.group.output", rows: ["customPrompts", "quality", "noWatermark", "regenerate", "inspirations", "library"] },
   { key: "support", titleKey: "pricing.compare.group.support", rows: ["supportEmail", "supportDedicated"] },
   { key: "license", titleKey: "pricing.compare.group.license", rows: ["commercial"] },
 ];

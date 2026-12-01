@@ -31,7 +31,7 @@ import {
   lineState, missingFeatures, missingLocales, moveItem, newCustomId, planCardConfig, readCardsDoc, resolveCard, withPlan,
   type CardFacts, type PlanCardConfig, type PricingCardsDoc, type ResolvedGroup,
 } from "@/components/plan/card-features";
-import { CARD_GROUPS, featureOn, planPresentation, type FeatureKey } from "@/components/plan/pricing-config";
+import { CARD_GROUPS, NOT_ADVERTISED, featureOn, planPresentation, type FeatureKey } from "@/components/plan/pricing-config";
 import { formatCount, planCredits, seatLabel } from "@/components/plan/pricing-model";
 import { PlanCards } from "@/components/plan/plan-cards";
 import { PlanComparison, initialPair, pickPair } from "@/components/plan/plan-comparison";
@@ -90,9 +90,12 @@ function before(plan: PricingPlanView, lang: Lang = "pl"): string {
     const seats = f === "seats" && typeof caps.workspace_members === "number" ? seatLabel(caps.workspace_members, t) : null;
     return `${st}|${t(`pricing.feat.${f}`)}${seats ? `·${seats}` : ""}`;
   };
-  const groups = [`${t("pricing.group.highlights")}: ${hl.filter((f) => featureOn(f, plan.slug, caps) !== "no").map(line).join(", ")}`];
+  // Pricing V3 (01.12.2026, approved): features not available yet are not advertised.
+  const shown = (f: FeatureKey) => featureOn(f, plan.slug, caps) !== "no" && !NOT_ADVERTISED.includes(f);
+  const groups = [`${t("pricing.group.highlights")}: ${hl.filter(shown).map(line).join(", ")}`];
   for (const g of CARD_GROUPS) {
-    const rows = g.features.filter((f) => !hl.includes(f) && featureOn(f, plan.slug, caps) !== "no");
+    if (g.key === "team") continue;
+    const rows = g.features.filter((f) => !hl.includes(f) && shown(f));
     if (rows.length) groups.push(`${t(g.titleKey)}: ${rows.map(line).join(", ")}`);
   }
   return groups.join(" / ");
@@ -138,13 +141,10 @@ function main() {
     check("an unknown plan gets the fallback lines (no crash)",
       resolveCard(planCardConfig(null, "enterprise"), facts(PLAN("enterprise", "Enterprise", 50000, 900, {}))).length > 0);
     const h = renderCards(null);
-    check("highlights first, then Narzędzia / Generowanie / Zespół / Wsparcie, as before",
-      [...h.matchAll(/data-card-group="([a-z]+)"/g)].slice(0, 5).map((m) => m[1]).join() === "highlights,tools,output,team,support");
-    check("'Wkrótce' stays a badge, never a ✓ (PRO priority, Business operator)",
-      /data-line="f:priority"[^>]*data-state="soon"/.test(cardHtml(h, "pro")) && /data-line="f:operator"[^>]*data-state="soon"/.test(cardHtml(h, "agency")));
-    const seats5 = seatLabel(5, makeT(DICTS.pl));
-    check(`the seat count still follows the seats line, bold (${seats5})`,
-      cardHtml(h, "pro").includes(`${makeT(DICTS.pl)("pricing.feat.seats")}<span class="font-semibold"> · ${seats5}</span>`));
+    check("highlights first, then Narzędzia / Generowanie / Wsparcie (Zespół hidden: not available yet)",
+      [...h.matchAll(/data-card-group="([a-z]+)"/g)].slice(0, 4).map((m) => m[1]).join() === "highlights,tools,output,support");
+    check("not advertised (Pricing V3): no priority, operator, video or seats line on any card",
+      !/data-line="f:(priority|operator|video|seats)"/.test(h));
   }
 
   section("B. THE TEN EDIT SCENARIOS (controlled data, no PROD writes)");
@@ -162,7 +162,7 @@ function main() {
       && text(cardHtml(renderCards(doc, "wide", "de"), "pro")).includes("Aufladungs-Credits verfallen nie"));
 
     // 2. Starter: hide a line.
-    doc = saved(edit(doc, "starter", (c) => editGroup(c, "tools", (g) => { g.items.find((i) => i.id === "f:customPrompts")!.hidden = true; })));
+    doc = saved(edit(doc, "starter", (c) => editGroup(c, "output", (g) => { g.items.find((i) => i.id === "f:customPrompts")!.hidden = true; })));
     const h2 = renderCards(doc);
     check("2. Starter no longer lists 'Własne prompty'", !/data-line="f:customPrompts"/.test(cardHtml(h2, "starter")));
     check("2. …the other plans still do", ["mini", "pro", "agency"].every((s) => /data-line="f:customPrompts"/.test(cardHtml(h2, s))));
@@ -202,7 +202,7 @@ function main() {
     // 7. Undo: restore the state before 5 and 6 (what a history restore writes).
     const restored = saved(JSON.parse(JSON.stringify(doc)) as PricingCardsDoc);
     const back = saved(edit(edit(restored, "pro", (c) => editGroup(c, "output", (g) => { delete g.hidden; })),
-      "starter", (c) => editGroup(c, "team", (g) => { g.items.forEach((i) => { delete i.hidden; }); })));
+      "starter", (c) => editGroup(c, "team", (g) => { delete g.hidden; g.items.forEach((i) => { delete i.hidden; }); })));
     check("7. restoring brings the hidden group and lines back", /data-card-group="output"/.test(cardHtml(renderCards(back), "pro"))
       && /data-card-group="team"/.test(cardHtml(renderCards(back), "starter")));
     check("7. a plan restored to its default leaves the document (code default again)",
@@ -280,7 +280,7 @@ function main() {
     check("canonical: groups back in their order, whitespace collapsed",
       canon.ok && canon.doc.plans.pro.groups.map((g) => g.id).join() === CARD_GROUP_IDS.join() && canon.doc.plans.pro.groups[1].title?.pl === "Narzędzia AI");
     check("missing features are offered back by the editor", missingFeatures(edit(emptyCardsDoc(), "pro", (c) => editGroup(c, "tools", (g) => { g.items = g.items.filter((i) => i.id !== "f:video"); })).plans.pro).join() === "video"
-      && missingFeatures(defaultPlanCard("pro")).length === 0 && CARD_FEATURES.length === 13);
+      && missingFeatures(defaultPlanCard("pro")).length === 0 && CARD_FEATURES.length === 20);
   }
 
   section("E. LANGUAGES AND VALUES");
@@ -295,6 +295,7 @@ function main() {
       flat(resolve(d, "pro", "en")).includes(makeT(DICTS.en)("pricing.feat.allTools")) && !flat(resolve(d, "pro", "en")).includes("Wszystkie narzędzia GrovBase"));
     check("the editor flags the missing languages", missingLocales({ pl: "x" }).join() === "en,de");
     const v = saved(edit(emptyCardsDoc(), "pro", (c) => editGroup(c, "team", (g) => {
+      delete g.hidden; delete g.items.find((i) => i.id === "f:seats")!.hidden;
       g.items.find((i) => i.id === "f:seats")!.label = { pl: "Zespół: {seats}" };
       g.items.push({ id: "c:credits0", label: { pl: "{credits} kredytów co miesiąc", en: "{credits} credits a month", de: "{credits} Credits im Monat" }, status: "yes" });
     })));

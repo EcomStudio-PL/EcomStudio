@@ -143,6 +143,13 @@ const FEATURE_LABEL: Record<FeatureKey, string> = {
   supportEmail: "pricing.feat.supportEmail",
   supportDedicated: "pricing.feat.supportDedicated",
   commercial: "pricing.feat.commercial",
+  toolGrovshot: "pricing.feat.toolGrovshot",
+  toolCreate: "pricing.feat.toolCreate",
+  toolPackshot: "pricing.feat.toolPackshot",
+  toolThumbnail: "pricing.feat.toolThumbnail",
+  noWatermark: "pricing.feat.noWatermark",
+  regenerate: "pricing.feat.regenerate",
+  inspirations: "pricing.feat.inspirations",
 };
 export const featureLabelKey = (key: FeatureKey) => FEATURE_LABEL[key];
 

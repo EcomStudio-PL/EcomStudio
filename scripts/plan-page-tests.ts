@@ -361,7 +361,7 @@ async function main() {
     // Literal pins — the approved progressive card, written out by hand
     // (1–49 × $0.56, 50–99 × $0.52, 100–249 × $0.48, 250+ × $0.44), so the
     // expectation is not computed by the code under test.
-    const PINS: [number, number][] = [[20, 1120], [49, 2744], [50, 2796], [99, 5344], [100, 5392], [249, 12544], [250, 12588], [5000, 221588]];
+    const PINS: [number, number][] = [[20, 1580], [49, 3871], [50, 3946], [99, 7621], [100, 7691], [249, 18121], [250, 18187], [5000, 331687]];
     for (const [n, cents] of PINS) {
       const q = await quote(creditsCheckoutHref(n));
       check(`${formatCount(n)} kredytów → ${formatMoney(cents, "USD")} (shown = quoted)`,
@@ -574,9 +574,9 @@ async function main() {
 
   console.log("\nF. THE TOP-UP RATE CARD — PROGRESSIVE, LIMITED, NOTHING ELSE");
   {
-    check("bands: 56 / 52 / 48 / 44 cents, breaks after 49, 99, 249",
-      TOPUP_BANDS.map((b) => `${b.upTo}:${b.cents}`).join(",") === "49:56,99:52,249:48,null:44");
-    check("100 credits = 49 × 0.56 + 50 × 0.52 + 1 × 0.48 = $53.92 (the approved example)", topupCents(100) === 5392);
+    check("bands (Pricing V3): 79 / 75 / 70 / 66 cents, breaks after 49, 99, 249",
+      TOPUP_BANDS.map((b) => `${b.upTo}:${b.cents}`).join(",") === "49:79,99:75,249:70,null:66");
+    check("100 credits = 49 × 0.79 + 50 × 0.75 + 1 × 0.70 = $76.91 (Pricing V3)", topupCents(100) === 7691);
     for (const bad of [0, -1000, 1000.5, Number.NaN, Number.POSITIVE_INFINITY, "1000", null, {}, 19, 5001]) {
       const r = priceTopup(bad);
       check(`${JSON.stringify(bad) ?? String(bad)} is refused`, !r.ok);
@@ -802,7 +802,8 @@ async function main() {
     const cmp = codeOnly(read("components/plan/plan-comparison.tsx"));
     check(`comparison folds to the first ${COMPARE_INITIAL_ROWS} rows, the rest are hidden (not focusable)`,
       COMPARE_INITIAL_ROWS === 9 && /hidden=\{!open && index >= COMPARE_INITIAL_ROWS\}/.test(cmp)
-      && COMPARE_GROUPS.map((g) => g.key).join() === "credits,imageTools,video,output,team,support,license");
+      // Pricing V3: video and team are not advertised any more (keys kept in code).
+      && COMPARE_GROUPS.map((g) => g.key).join() === "credits,imageTools,output,support,license");
     check("comparison: a real table with a pinned first column and internal scroll",
       /<table/.test(cmp) && /sticky left-0/.test(cmp) && /overflow-x-auto/.test(cmp));
     const faq = codeOnly(read("components/plan/pricing-faq.tsx"));

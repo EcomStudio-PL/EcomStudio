@@ -1,5 +1,5 @@
 import "server-only";
-import { credits2, grovshotImagePrice, grovshotPrices } from "@/lib/server/tool-prices";
+import { credits2, grovshotImagePrice, grovshotPrices, grovshotRegenPrice } from "@/lib/server/tool-prices";
 import type { Json } from "@/lib/database.types";
 import type { Client } from "@/lib/services/workspace";
 import { dispatchToken } from "@/lib/server/server-token";
@@ -241,7 +241,8 @@ export async function startShotRegen(
   const state = await readEngineState(supabase);
   const resolution = String(input.resolution ?? "");
   // A regenerated shot reuses the order's analysis: the image price only.
-  const unit = grovshotImagePrice(await grovshotPrices(supabase), resolution) ?? state.model?.pricing[resolution];
+  // Pricing V3: the single-shot regeneration price (no analysis).
+  const unit = grovshotRegenPrice(await grovshotPrices(supabase), resolution) ?? state.model?.pricing[resolution];
   if (!state.model || typeof unit !== "number" || unit <= 0) return { ok: false, error: "model_unavailable" };
   const quote = { unit, analysis: 0, total: unit };
   if (quotedTotal !== quote.total) return { ok: false, error: "price_changed", quote };

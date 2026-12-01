@@ -4,6 +4,7 @@ import { galleryModes, galleryToolForOperation, isGalleryTool, type GalleryToolI
 import { QUALITIES } from "@/lib/ai/types";
 import { GALLERY_PAGE_MAX, GALLERY_PAGE_SIZE } from "@/lib/gallery-page";
 import type { Client } from "@/lib/services/workspace";
+import { grovshotPrices, grovshotRegenPrice, type GrovshotPrices } from "@/lib/server/tool-prices";
 import { rpcStates } from "@/lib/server/trial-watermark/rpc";
 import type { GalleryTrial } from "@/lib/trial-watermark/types";
 
@@ -106,13 +107,17 @@ const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function grovshotOf(
   meta: { pipeline?: string | null; shot?: number | null } | null,
   job: { settings?: Record<string, unknown> | null; resolution?: string | null; ai_models?: { pricing?: unknown } | null } | null | undefined,
+  prices: GrovshotPrices | null,
 ): GalleryItem["grovshot"] {
   if (meta?.pipeline !== "lifestyle") return null;
   const runId = job?.settings?.run_id;
   const shot = Number(meta.shot ?? job?.settings?.shot);
   if (typeof runId !== "string" || !RUN_ID.test(runId) || !Number.isInteger(shot) || shot < 1 || shot > 10) return null;
+  // Pricing V3: the same single-shot regeneration price the server charges
+  // (startShotRegen); the model's table only while those rows are missing.
   const pricing = job?.ai_models?.pricing;
-  const unit = pricing && typeof pricing === "object" && job?.resolution ? (pricing as Record<string, unknown>)[job.resolution] : null;
+  const unit = (prices ? grovshotRegenPrice(prices, job?.resolution) : null)
+    ?? (pricing && typeof pricing === "object" && job?.resolution ? (pricing as Record<string, unknown>)[job.resolution] : null);
   return { runId, shot, price: typeof unit === "number" && unit > 0 ? unit : null };
 }
 
@@ -297,6 +302,7 @@ export async function listGalleryItems(
   }
 
   const items: GalleryItem[] = [];
+  const shotPrices = await grovshotPrices(supabase).catch(() => null);
   for (const r of rows) {
     const job = r.generation_jobs;
     if (job && job.status !== "completed") continue;
@@ -351,7 +357,7 @@ export async function listGalleryItems(
         note: r.user_note,
         createdAt: r.created_at,
         trial: null,
-        grovshot: grovshotOf(a.metadata, job),
+        grovshot: grovshotOf(a.metadata, job, shotPrices),
       });
     }
   }

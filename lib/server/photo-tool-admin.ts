@@ -1,4 +1,5 @@
 import "server-only";
+import { creditRevenue } from "@/lib/server/credit-revenue";
 import type { Client } from "@/lib/services/workspace";
 import { billingFrom, creditsForCost, quote } from "@/lib/images/pricing";
 import { toolBySlug, type PhotoToolSlug } from "@/lib/images/tools";
@@ -63,20 +64,14 @@ const OPERATION: Record<PhotoToolSlug, string> = {
   ai_shadow: "ai_shadow",
 };
 
-/** The cheapest credit any seller can buy: active packs (with their bonus)
- *  and active paid plans (monthly + bonus credits). */
+/** The cheapest credit on sale today (Pricing V3): every plan, monthly and
+ *  annual, and the top-up rate card, in USD at the NBP rate — gross per credit
+ *  (the net point below takes VAT off). It used to read PLN packs only, so with
+ *  the USD catalogue it was always empty and the view fell back to 19 zł. */
 async function cheapestCredit(supabase: Client): Promise<{ plnPerCredit: number; source: string } | null> {
-  const [{ data: packs }, { data: plans }] = await Promise.all([
-    supabase.from("credit_packages").select("name, price_cents, credits, bonus_credits, currency").eq("active", true),
-    supabase.from("subscription_plans").select("name, price_cents, monthly_credits, bonus_credits, currency").eq("active", true),
-  ]);
-  const offers = [
-    ...(packs ?? []).map((p) => ({ name: p.name, cents: p.price_cents, credits: p.credits + (p.bonus_credits ?? 0), currency: p.currency })),
-    ...(plans ?? []).map((p) => ({ name: p.name, cents: p.price_cents, credits: p.monthly_credits + (p.bonus_credits ?? 0), currency: p.currency })),
-  ].filter((o) => o.cents > 0 && o.credits > 0 && (o.currency ?? "PLN").toUpperCase() === "PLN");
-  if (offers.length === 0) return null;
-  const best = offers.reduce((a, b) => (a.cents / a.credits <= b.cents / b.credits ? a : b));
-  return { plnPerCredit: best.cents / best.credits / 100, source: best.name };
+  const r = await creditRevenue(supabase);
+  const low = r.offers.reduce<typeof r.offers[number] | null>((a, o) => (!a || o.grossUsd < a.grossUsd ? o : a), null);
+  return low ? { plnPerCredit: low.grossUsd * r.usdToPln, source: `${low.source} (${low.period})` } : null;
 }
 
 export async function readPhotoToolUnit(supabase: Client, slug: PhotoToolSlug): Promise<PhotoToolUnit> {
