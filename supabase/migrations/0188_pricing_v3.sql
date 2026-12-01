@@ -1,12 +1,9 @@
 -- 0188 — PRICING V3 (approved 01.12.2026), switched in ONE transaction.
 --
--- NOT APPLICABLE until the eight new USD Prices exist in Stripe LIVE on the
--- EXISTING products (grovbase_plan_mini / _starter / _pro / _agency),
--- tax_behavior = inclusive (gross, as in 0175 — Stripe Tax must not add VAT
--- on top). Replace the eight __PRICE_*__ placeholders with their ids first;
--- the guard below refuses to run while any placeholder is left, so the
--- catalogue can never sell the new price on an old Stripe Price (or the
--- reverse).
+-- The eight new USD Prices exist in Stripe LIVE on the EXISTING products
+-- (grovbase_plan_mini / _starter / _pro / _agency), tax_behavior = inclusive
+-- (gross, as in 0175 — Stripe Tax does not add VAT on top). Each plan's
+-- price, Stripe Price id and confirmed amount move in one statement.
 --
 -- Changes only the offer for NEW purchases. No wallet, lot, transaction,
 -- tranche, subscription or order is touched; open orders keep their pinned
@@ -14,11 +11,7 @@
 -- Old Stripe Prices stay in Stripe and in history (existing subscriptions —
 -- none active on 01.12.2026 — keep resolving through stripe_price_for).
 
-do $$ begin
-  if '__PRICE_MINI_M__' like '\_\_PRICE%' then
-    raise exception 'pricing v3: fill in the Stripe Price ids before applying 0188';
-  end if;
-end $$;
+-- Stripe Prices created 01.12.2026 on the existing products, tax_behavior = inclusive.
 
 insert into public.billing_config_snapshots (label, data)
 select 'before-pricing-v3', jsonb_build_object(
@@ -42,10 +35,10 @@ update public.subscription_plans p set
   stripe_synced_at = now(),
   stripe_sync_error = null
 from (values
-  ('mini',     1290,  12900,  20, '__PRICE_MINI_M__',    '__PRICE_MINI_Y__'),
-  ('starter',  2990,  29900,  50, '__PRICE_STARTER_M__', '__PRICE_STARTER_Y__'),
-  ('pro',     10990, 109900, 200, '__PRICE_PRO_M__',     '__PRICE_PRO_Y__'),
-  ('agency',  29990, 299900, 575, '__PRICE_AGENCY_M__',  '__PRICE_AGENCY_Y__')
+  ('mini',     1290,  12900,  20, 'price_1UhquWPOBRMZKbwYnatgtxul',    'price_1UhquaPOBRMZKbwYYJD9Z1sS'),
+  ('starter',  2990,  29900,  50, 'price_1UhqucPOBRMZKbwY5mUdD9Vp', 'price_1UhqufPOBRMZKbwY928Qr4uQ'),
+  ('pro',     10990, 109900, 200, 'price_1UhquhPOBRMZKbwYtVCIklLa',     'price_1UhqujPOBRMZKbwY9vqj4AfU'),
+  ('agency',  29990, 299900, 575, 'price_1UhqulPOBRMZKbwYeKBvs3Ab',  'price_1UhqunPOBRMZKbwYYLe0oxfC')
 ) as v(slug, monthly_cents, annual_cents, credits, price_monthly, price_annual)
 where p.slug = v.slug;
 
