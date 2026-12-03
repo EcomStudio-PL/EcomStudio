@@ -5,7 +5,7 @@ import { logAudit } from "@/lib/services/audit";
 import { getCurrentWorkspace } from "@/lib/services/workspace";
 import type { Json } from "@/lib/database.types";
 import {
-  activateLaunchCampaign, setGrovNewsCancelAtPeriodEnd, setGrovNewsPrice,
+  GROVNEWS_PREMIUM_RETIRED, activateLaunchCampaign, setGrovNewsCancelAtPeriodEnd, setGrovNewsPrice,
 } from "@/lib/server/grovnews-billing";
 import { parseLaunchCampaignInput, parsePriceZl } from "@/lib/grovnews-billing";
 import { isUuid } from "@/lib/grovnews";
@@ -82,6 +82,8 @@ export async function setGrovNewsPriceAction(priceZl: string):
 export async function setGrovNewsSalesAction(enabled: boolean): Promise<{ ok: true } | Fail<"no_price">> {
   try {
     const { supabase, adminId } = await requireAdmin();
+    // GrovNews Premium is retired: sales can be switched OFF, never back ON.
+    if (enabled === true && GROVNEWS_PREMIUM_RETIRED) return { ok: false, error: "generic" };
     const { data, error } = await supabase.rpc("grovnews_billing_set_sales", { p_enabled: enabled === true });
     if (error) return { ok: false, error: "generic" };
     const r = data as { status?: string; before?: boolean } | null;

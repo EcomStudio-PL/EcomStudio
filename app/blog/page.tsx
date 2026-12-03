@@ -6,9 +6,9 @@ import { blogChrome, getBlogFeed } from "@/lib/server/grovnews-blog";
 import { BlogCards, BlogCategoryNav, BlogCta, BlogFrame } from "@/components/grovnews/blog";
 
 /**
- * /blog — GrovNews' PUBLIC articles, newest first. Separate documents from the
- * premium posts (migration 0124), read through the public functions only; the
- * premium feed stays at /grovnews behind its access check.
+ * /blog — GrovNews, the FREE public blog: published GrovNews posts and public
+ * articles (0189), newest first, read through the public functions only
+ * (never a draft). /grovnews answers 308 here.
  */
 
 const FEED_SIZE = 60;
@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: { canonical: "/blog" },
+    alternates: { canonical: "/blog", types: { "application/rss+xml": "/blog/rss.xml" } },
     // An empty list is not a page worth indexing yet (and the sitemap leaves
     // it out until the first article is published).
     ...(cards.length === 0 ? { robots: { index: false, follow: true } } : {}),

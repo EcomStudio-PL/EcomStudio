@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath } from "next/cache";
+import { BLOG_TAG } from "@/lib/server/grovnews-blog";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/services/audit";
 import { estimateReadMinutes, isUuid } from "@/lib/grovnews";
@@ -44,7 +45,9 @@ type Db = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
 
 function revalidateDaily() {
   revalidatePath("/admin/newsletter/grovnews", "layout");
-  revalidatePath("/grovnews", "layout");
+  // Published posts ARE the public blog now (0189).
+  revalidateTag(BLOG_TAG);
+  revalidatePath("/blog", "layout");
 }
 
 type Loaded = {

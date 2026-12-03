@@ -90,8 +90,13 @@ console.log("D. the app frame for a page");
   check("a page writes nothing for the account (no bonus stamp, no pre-launch payout)",
     /const bonusOffer = !page && bonusConfig\.active/.test(chrome) && /page \? 0 : await ensurePrelaunchRewards/.test(chrome));
   const pageBranch = chrome.slice(chrome.indexOf("{page ? ("), chrome.indexOf(") : (", chrome.indexOf("{page ? (")));
-  check("a page gets no work-surface extras (no „Zgłoś błąd”, no draft resume)",
-    pageBranch.length > 0 && !/FeedbackCTA|DraftResume|HomeFooter/.test(pageBranch));
+  // 03.12.2026 (pre-launch brief): „Zgłoś błąd” is on every standard customer page, info pages
+  // included — once, at the end of the content, before the page's footer. Still no draft resume.
+  check("a page gets no work-surface extras (no draft resume) but does end with „Zgłoś błąd” before its footer",
+    pageBranch.length > 0 && !/DraftResume|HomeFooter/.test(pageBranch)
+    && (pageBranch.match(/<FeedbackCTA \/>/g) ?? []).length === 1
+    && pageBranch.indexOf("<FeedbackCTA />") < pageBranch.indexOf("</main>")
+    && pageBranch.indexOf("</main>") < pageBranch.indexOf("data-home-footer"));
   check("its footer clears the phone navigation by /home's own rule", /data-home-footer=""/.test(pageBranch)
     && /\[data-home-footer\]/.test(read("app/globals.css")));
   check("the app layout still redirects a visitor to sign in and a gated device to the check",

@@ -452,16 +452,18 @@ function fakeMailer() {
     const g16ok = runDb({ stage: "DRAFT", mode: "AUTOMATIC", ai: true, candidates: () => [cand(311, { official: true })], article });
     await withModel((u) => answerFor(u), () => runDaily(g16ok.db, "CRON", 240_000));
     const w16ok = g16ok.of("grovnews_daily_article").find((c) => (c.args.p_item_ids as unknown[]).length > 0);
-    check("G16 …a clean day from an official source in AUTOMATIC is written asking to publish (the database re-checks every rule)",
-      w16ok?.args.p_publish === true && w16ok.args.p_review_reason === "");
+    // 03.12.2026 (pre-launch): GrovNews posts ARE the public blog, so the
+    // pipeline never publishes or mails on its own — AUTOMATIC runs as REVIEW
+    // (PUBLIC_BLOG_NEEDS_APPROVAL). These three checks now pin that, on purpose.
+    check("G16 …even a clean day from an official source in AUTOMATIC is written as a DRAFT for an admin (never auto-published)",
+      w16ok?.args.p_publish === false);
 
     // publish / send hours
     const at = (h: number) => () => new Date(Date.UTC(2026, 8, 26, h - 2, 30));
     const wp = runDb({ stage: "DRAFT", mode: "AUTOMATIC", ai: true, candidates: two, article, settings: { publish_hour: 9 } });
-    const rwp = await runDaily(wp.db, "CRON", 240_000, { now: at(8) });
-    check("H1 AUTOMATIC before publish_hour: the run waits at DRAFT (released, nothing written, no model call)",
-      rwp.status === "partial" && rwp.reason === "waiting_publish" && rwp.stage === "DRAFT" && wp.of("grovnews_daily_candidates").length === 0
-      && wp.of("grovnews_run_update").at(-1)?.args.p_release === true && statsOf(rwp).waiting === "publish");
+    const { result: rwp } = await withModel((u) => answerFor(u), () => runDaily(wp.db, "CRON", 240_000, { now: at(8) }));
+    check("H1 AUTOMATIC (= REVIEW now) before publish_hour: nothing waits to auto-publish; nothing is published",
+      rwp.reason !== "waiting_publish" && !wp.of("grovnews_daily_article").some((c) => c.args.p_publish === true));
     const wr = runDb({ stage: "DRAFT", mode: "REVIEW", ai: true, candidates: two, article, settings: { publish_hour: 9 } });
     const { result: rwr } = await withModel((u) => answerFor(u), () => runDaily(wr.db, "CRON", 240_000, { now: at(8) }));
     check("H1 REVIEW mode ignores publish_hour (the draft is written for a person right away; nothing publishes without approval)",
@@ -478,9 +480,8 @@ function fakeMailer() {
     };
     const ws = runDb({ stage: "EDITION", mode: "AUTOMATIC", mailSource, edition: { edition_id: ED_ID, status: "PUBLISHED", created: false, added: 0 }, settings: { send_hour: 10 } });
     const rws = await runDaily(ws.db, "CRON", 240_000, { now: at(9) });
-    check("H2 AUTOMATIC, published, before send_hour: the run waits at SEND — no mail door, no operator copy",
-      rws.status === "partial" && rws.reason === "waiting_send" && rws.stage === "SEND" && ws.of("grovnews_edition_send").length === 0
-      && ws.of("grovnews_operator_recipients").length === 0);
+    check("H2 AUTOMATIC (= REVIEW now): the run never moves itself to SEND — no mail door, no operator copy",
+      rws.stage !== "SEND" && ws.of("grovnews_edition_send").length === 0 && ws.of("grovnews_operator_recipients").length === 0);
     const mail = fakeMailer();
     const wsend = runDb({ stage: "SEND", mode: "AUTOMATIC", mailSource, edition: { edition_id: ED_ID, status: "PUBLISHED", created: false, added: 0 },
       settings: { send_hour: 10 }, operators: ["redakcja@firma.pl"], stats: { waiting: "send" } });

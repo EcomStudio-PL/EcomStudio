@@ -56,6 +56,19 @@ export const getBlogArticle = unstable_cache(
   { revalidate: 300, tags: [BLOG_TAG] },
 );
 
+/** An old GrovNews post slug whose published public version has its own
+ *  address → that address (null when there is none). */
+export const getBlogRedirect = unstable_cache(
+  async (slug: string): Promise<string | null> => {
+    if (!SLUG_RE.test(slug) || slug.length > 120) return null;
+    const { data, error } = await anon().rpc("grovnews_public_slug_for", { p_slug: slug });
+    if (error) return null;
+    return typeof data === "string" && SLUG_RE.test(data) && data !== slug ? data : null;
+  },
+  ["grovnews-blog-redirect"],
+  { revalidate: 300, tags: [BLOG_TAG] },
+);
+
 export type BlogSitemapEntry = { slug: string; lastModified: string; canonicalUrl: string | null };
 
 /** Published, indexable articles for the sitemap (noindex already excluded). */

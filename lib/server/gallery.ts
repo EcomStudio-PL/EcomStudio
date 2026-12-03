@@ -2,7 +2,7 @@ import "server-only";
 import { customerPrompt, promptOrigin } from "@/lib/generation-prompt";
 import { galleryModes, galleryToolForOperation, isGalleryTool, type GalleryToolId } from "@/lib/gallery-tools";
 import { QUALITIES } from "@/lib/ai/types";
-import { GALLERY_PAGE_MAX, GALLERY_PAGE_SIZE } from "@/lib/gallery-page";
+import { GALLERY_PAGE_MAX, GALLERY_PAGE_SIZE, LIBRARY_PAGE_MAX } from "@/lib/gallery-page";
 import type { Client } from "@/lib/services/workspace";
 import { grovshotPrices, grovshotRegenPrice, type GrovshotPrices } from "@/lib/server/tool-prices";
 import { rpcStates } from "@/lib/server/trial-watermark/rpc";
@@ -157,6 +157,10 @@ export type GalleryFilter = {
    * the product-name search below does).
    */
   assetType?: "image" | "video" | null;
+  /** The LIBRARY's numbered pages: up to LIBRARY_PAGE_MAX per page (never a
+   *  tool's gallery), and the shelf's asset type is filtered in the query so
+   *  one page really holds `limit` results of that type. */
+  library?: boolean;
   /** Only the results of these jobs (an in-progress tile turning into its
    *  result, Generacje w toku V2). At most 30. */
   jobIds?: string[];
@@ -220,12 +224,17 @@ function parseCursor(cursor: string): { at: string; id: string | null } {
 export async function listGalleryItems(
   supabase: Client, workspaceId: string, filter: GalleryFilter = {},
 ): Promise<GalleryPage> {
-  const limit = Math.min(Math.max(filter.limit ?? GALLERY_PAGE_SIZE, 1), GALLERY_PAGE_MAX);
+  const library = filter.library === true && !filter.tool && !filter.operation;
+  const limit = Math.min(Math.max(filter.limit ?? GALLERY_PAGE_SIZE, 1), library ? LIBRARY_PAGE_MAX : GALLERY_PAGE_MAX);
   const bySession = filter.sessionType === "advertising" || filter.sessionType === "lifestyle";
   const asc = filter.order === "asc";
+  // The Library's shelf type in the query: a generation without an asset of
+  // that type does not take a slot of the page.
+  const byType = library && (filter.assetType === "image" || filter.assetType === "video");
 
   // Session filter needs the whole chain to exist — inner joins narrow it.
-  const select = bySession ? SELECT_BASE.replace("prompt_sessions(", "prompt_sessions!inner(") : SELECT_BASE;
+  let select = bySession ? SELECT_BASE.replace("prompt_sessions(", "prompt_sessions!inner(") : SELECT_BASE;
+  if (byType) select = select.replace("generation_assets(", "generation_assets!inner(");
   let query = supabase
     .from("generations")
     .select(select as typeof SELECT_BASE)
@@ -241,6 +250,7 @@ export async function listGalleryItems(
   if (modes) query = query.in("generation_jobs.tool_mode", modes);
   else if (filter.operation === "none") query = query.is("generation_jobs.settings->>operation", null);
   else if (filter.operation) query = query.eq("generation_jobs.settings->>operation", filter.operation);
+  if (byType) query = query.eq("generation_assets.asset_type", filter.assetType!);
   if (filter.favorite) query = query.eq("favorite", true);
   if (filter.jobIds) query = query.in("job_id", filter.jobIds.slice(0, 30));
   // KEYSET, ON THE KEY THE INDEX WAS BUILT FOR. `generations_ws_created_idx`

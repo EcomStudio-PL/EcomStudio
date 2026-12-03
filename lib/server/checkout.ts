@@ -16,7 +16,7 @@ import {
 } from "@/lib/server/pricing-offer";
 import { TOPUP_PRICING_VERSION } from "@/lib/plans/topup-price";
 import {
-  beginGrovNewsSubscription, grovNewsPaidFor, grovNewsSellable, readGrovNewsBilling, resolveLaunchCode,
+  GROVNEWS_PREMIUM_RETIRED, beginGrovNewsSubscription, grovNewsPaidFor, grovNewsSellable, readGrovNewsBilling, resolveLaunchCode,
   type CodeRefusal, type ResolvedCode,
 } from "@/lib/server/grovnews-billing";
 
@@ -789,6 +789,9 @@ function withCharge(quote: Quote, sub: StripeSubscription): Quote {
 async function beginGrovNews(
   supabase: Client, workspace: WorkspaceRef, customer: string, quote: Quote, livemode: boolean,
 ): Promise<BeginResult> {
+  // Retired (GrovNews is the free blog): never a new subscription, before any
+  // Stripe call — even if a quote was somehow produced.
+  if (GROVNEWS_PREMIUM_RETIRED) return { ok: false, reason: "grovnews_unavailable" };
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !quote.stripePriceId) return { ok: false, reason: "grovnews_unavailable" };
   const res = await beginGrovNewsSubscription(supabase, {

@@ -95,6 +95,9 @@ export function errorCode(e: unknown): string {
   return "error";
 }
 
+/** Every pipeline article waits for an admin before it is public (0189). */
+export const PUBLIC_BLOG_NEEDS_APPROVAL = true;
+
 /** Download one source and turn its entries into item payloads. Pure of the
  *  database: the caller stores the result. */
 export async function readSource(source: store.SourceRef, recent: store.RecentItem[], now: number): Promise<store.IngestItem[]> {
@@ -512,7 +515,11 @@ export async function runDaily(db: Client, trigger: "CRON" | "ADMIN", budgetMs: 
   };
   try {
     const ctx = await store.jobContext(db);
-    const automatic = ctx.settings.mode === "AUTOMATIC";
+    // GrovNews is the PUBLIC blog (0189): a published post is on /blog for
+    // everyone, so nothing the pipeline writes is published (or mailed) without
+    // an admin's approval — every run behaves as REVIEW mode, whatever the
+    // stored mode says. The admin publishes from the panel, as before.
+    const automatic = ctx.settings.mode === "AUTOMATIC" && !PUBLIC_BLOG_NEEDS_APPROVAL;
     let engine: Engine | null | undefined;
     const getEngine = async () => (engine === undefined
       ? (engine = await grovnewsEngine(db, {

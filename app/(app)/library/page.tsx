@@ -7,6 +7,7 @@ import { makeT } from "@/lib/i18n/t";
 import { getCurrentWorkspace } from "@/lib/services/workspace";
 import { listJobs } from "@/lib/services/generator";
 import { countFavoriteAssets, listGalleryItems } from "@/lib/server/gallery";
+import { LIBRARY_PAGE_DEFAULT } from "@/lib/gallery-page";
 import { rpcSummary } from "@/lib/server/trial-watermark/rpc";
 import { isTrialUuid } from "@/lib/server/trial-watermark/unlock";
 import { assetAspect, aspectCss } from "@/lib/asset-ratio";
@@ -19,10 +20,9 @@ import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-/** How much of the shelf is rendered into the HTML. Enough to fill the first
- *  screen of a 2560px monitor at the default tile size; everything after it
- *  arrives by cursor as the customer scrolls. */
-const FIRST_PAGE = 24;
+/** Page one at the default page size (25); the customer's own choice of
+ *  10/25/50/100 is applied by the browser component, page by page. */
+const FIRST_PAGE = LIBRARY_PAGE_DEFAULT;
 
 const JOB_TONE = { queued: "neutral", processing: "info", completed: "success", failed: "danger", cancelled: "neutral" } as const;
 
@@ -36,7 +36,7 @@ const JOB_TONE = { queued: "neutral", processing: "info", completed: "success", 
  * not the customer scrolled past the first row.
  *
  * It now asks the SAME projection every other gallery in the product uses
- * (`listGalleryItems`) for 24 items with a cursor, and the browser component
+ * (`listGalleryItems`) for one page (default 25 results) with a cursor, and the browser component
  * pages the rest in as they are needed. The projection signs the small
  * derivative beside each original, so a tile downloads ~50KB instead of the
  * full render.
@@ -147,7 +147,7 @@ export default async function LibraryPage({ searchParams }: {
   // The bulk button's count rides along: a failed read is 0 (no button),
   // never a guess.
   const [first, trial, favoriteCount] = await Promise.all([
-    listGalleryItems(supabase, workspace.id, { limit: FIRST_PAGE, assetType: "image" }),
+    listGalleryItems(supabase, workspace.id, { limit: FIRST_PAGE, assetType: "image", library: true }),
     rpcSummary(supabase, workspace.id),
     // Ulubione V2: the counter beside „Tylko ulubione” — the whole shelf.
     countFavoriteAssets(supabase, workspace.id, "image"),

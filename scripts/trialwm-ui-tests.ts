@@ -419,8 +419,10 @@ check("C1 types.ts: GalleryItem.trial?: GalleryTrial | null (and the server's pr
     && /setItems\(\(list\) => patchAsset\(list, assetId, patch\)\)/.test(library)
     && /trialUnlock\.start\(full \?\? g, "lightbox"\)/.test(library) && count(library, "{trialUnlock.dialog}") === 1 && count(library, "{trialBulk.dialog}") === 1);
   const fetches = count(library, /\bfetch\(/g);
-  check("C18 library: no new request of its own (5 as before: page, more, thumb, delete, zip) — the trial calls live in the dialogs",
-    fetches === 5, `found ${fetches}`);
+  // 03.12.2026: numbered pages — "page" and "more" are ONE page request now
+  // (4: page, thumb, delete, zip). Still no trial request of the library's own.
+  check("C18 library: no new request of its own (4: page, thumb, delete, zip) — the trial calls live in the dialogs",
+    fetches === 4, `found ${fetches}`);
   check("C19 library keeps the ratio grid and the save-image helper",
     library.includes("useRatioGrid") && library.includes("assetAspect") && read("components/library/library-browser.tsx").includes("@/lib/save-image")
     && !read("components/library/library-browser.tsx").includes("aspect-square"));

@@ -75,9 +75,11 @@ export function SiteHeader({ global, nav, locale, t, showAuth, signedIn }: Shell
   const authored = (content.items ?? [])
     .map((it) => ({ label: lt(it.title, locale), url: href(it.url) }))
     .filter((l): l is { label: string; url: string } => Boolean(l.label && l.url));
-  const links = authored.length > 0
+  const base = authored.length > 0
     ? authored
     : nav.filter((p) => p.navGroup === "main").map((p) => ({ label: p.title, url: p.href ?? `/${p.slug}` }));
+  // GrovNews — the free public blog — is always in the menu (once).
+  const links = base.some((l) => l.url === BLOG_LINK.url) ? base : [...base, BLOG_LINK];
 
   const ctaLabel = lt(content.ctaLabel, locale);
   const ctaUrl = href(content.ctaUrl);
@@ -183,6 +185,9 @@ const groupOf = (value: string | undefined): FooterGroup =>
  *  light theme would otherwise get the light ramp's full-strength lilac. */
 const HAIRLINE = "border-[rgb(var(--hairline)/var(--hairline-alpha))]";
 
+/** GrovNews, the free public blog: a brand name, the same in every language. */
+const BLOG_LINK = { label: "GrovNews", url: "/blog" } as const;
+
 export type FooterLink = { label: string; url: string; group: FooterGroup };
 
 /**
@@ -213,7 +218,8 @@ export function footerLinks(content: CmsBlockContent, nav: NavPage[], locale: st
     .filter((p) => p.navGroup && p.navGroup !== "main")
     .map((p) => ({ label: p.title, url: p.href ?? `/${p.slug}`, group: groupOf(p.navGroup ?? undefined) }));
   const seen = new Set<string>();
-  return [...authored, ...legal, ...fromPages].filter((l) => {
+  const blog: FooterLink = { ...BLOG_LINK, group: "company" };
+  return [...authored, blog, ...legal, ...fromPages].filter((l) => {
     if (seen.has(l.url)) return false;
     seen.add(l.url);
     return true;

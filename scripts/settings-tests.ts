@@ -69,11 +69,11 @@ section("SET1. THE DROPDOWN: NO SEPARATE „PROFIL”, ONE ROW PER DESTINATION")
 const rows = [...menu.matchAll(/<Item href=(?:"([^"]+)"|\{HELP_HREF\})/g)].map((m) => m[1] ?? "/kontakt");
 check("SET1a no row is labelled account.profile", !/account\.profile/.test(menu));
 check("SET1b the rows are GrovNews, Ustawienia, Plan, Pomoc, Admin — in that order",
-  rows.join(",") === "/grovnews,/settings,/plan,/kontakt,/admin", rows.join(","));
+  rows.join(",") === "/blog,/settings,/plan,/kontakt,/admin", rows.join(",")); // 03.12.2026: GrovNews = the free blog
 check("SET1c no destination appears twice", new Set(rows).size === rows.length, rows.join(","));
 check("SET1d Ustawienia keeps its label and icon", /<Item href="\/settings" icon=\{Settings\} label=\{t\("account\.settings"\)\} \/>/.test(menu));
 check("SET1e GrovNews and Admin keep their gates",
-  /\{grovnews && <Item href="\/grovnews"/.test(menu) && /\{isAdmin && <Item href="\/admin"/.test(menu));
+  /\{grovnews && <Item href="\/blog"/.test(menu) && /\{isAdmin && <Item href="\/admin"/.test(menu));
 check("SET1f the bottom dock is untouched (profile slot → /settings)",
   /\{\s*key:\s*"profile",\s*href:\s*"\/settings"/.test(read("lib/bottom-nav.ts")));
 
@@ -115,7 +115,8 @@ field("language", /<Select id="locale"/.test(forms) && /LOCALES\.map/.test(forms
 field("theme — light, dark AND system", /<Select id="theme"/.test(forms)
   && ["light", "dark", "system"].every((m) => forms.includes(`<option value="${m}">{t("settings.themes.${m}")}</option>`)));
 field("trusted devices", /<TrustedDevices devices=\{devices\} \/>/.test(page));
-field("the GrovNews card, on its anchor", /<Card id="grovnews"/.test(page) && /<GrovNewsBillingCard state=\{grovnews\} onSale=\{grovnewsLive\} \/>/.test(page));
+// 03.12.2026 (pre-launch): GrovNews is a free blog — no subscription card in Ustawienia.
+field("no GrovNews subscription card any more", !/<Card id="grovnews"/.test(page) && !/GrovNewsBillingCard/.test(page));
 field("the preferences form", /<PreferencesForm \/>/.test(page));
 field("the workspace name line", /t\("settings\.workspace"\)\}: \$\{workspace\.name\}/.test(page));
 const at = (s: string) => page.indexOf(s);
@@ -124,8 +125,8 @@ check("SET3m Profil holds the name and the branding",
   /<ProfileForm/.test(panel("profilePanel")) && /<BrandingForm/.test(panel("profilePanel")));
 check("SET3n Konto i bezpieczeństwo holds the password reset and the trusted devices",
   /<PasswordReset/.test(panel("accountPanel")) && /<TrustedDevices/.test(panel("accountPanel")));
-check("SET3o Subskrypcje holds the plan, GrovNews and the invoice data",
-  /<PlanCard/.test(panel("subscriptionsPanel")) && /<GrovNewsBillingCard/.test(panel("subscriptionsPanel"))
+check("SET3o Subskrypcje holds the plan and the invoice data (no GrovNews card since 03.12.2026)",
+  /<PlanCard/.test(panel("subscriptionsPanel")) && !/<GrovNewsBillingCard/.test(panel("subscriptionsPanel"))
   && /<BillingProfileForm/.test(panel("subscriptionsPanel")));
 check("SET3p Preferencje holds language and theme", /<PreferencesForm/.test(panel("preferencesPanel")));
 check("SET3q no tab is empty: each panel renders at least one Card",
@@ -216,18 +217,17 @@ check("SET6m renewal only when it exists", /\{plan\.renewsAt && \(/.test(card) &
 
 /* ── SET7 ─────────────────────────────────────────────────────────────── */
 section("SET7. GROVNEWS — THE REAL ACCESS");
-check("SET7a a due launch claim lands before the state is read (grovnews3 L6)",
-  page.includes("await ensureLaunchBonus(supabase)") && at("await ensureLaunchBonus(supabase)") < at('rpc("grovnews_my_state")'));
-check("SET7b the state is grovnews_my_state, parsed, gated as before",
-  /parseGrovNewsState\(gnRaw\)/.test(page)
-  && /const showGrovNews = grovnews !== null && \(grovnewsLive \|\| grovnews\.paid !== null\);/.test(page));
+// 03.12.2026: GrovNews Premium is retired — Ustawienia reads no GrovNews state
+// (the launch claim still runs from the welcome flow, app/actions/welcome-bonus.ts).
+check("SET7a/b Ustawienia reads no GrovNews access state any more",
+  !/grovnews_my_state/.test(page) && !/ensureLaunchBonus/.test(page) && /ensureLaunchBonus\(supabase\)/.test(read("app/actions/welcome-bonus.ts")));
 const billingCard = code(read("components/grovnews/billing-card.tsx"));
 check("SET7c the reused card still buys, cancels/resumes and opens the portal",
   /href="\/checkout\?kind=grovnews"/.test(billingCard) && /setGrovNewsRenewalAction\(cancel\)/.test(billingCard)
   && /<BillingPortalButton \/>/.test(billingCard) && /data-grovnews-billing/.test(billingCard));
 const checkout = code(read("app/(app)/checkout/page.tsx"));
-check("SET7d the checkout sends a GrovNews refusal back to the card, not to the top of Ustawienia",
-  (checkout.match(/"\/settings\?tab=subscriptions#grovnews"/g) ?? []).length === 2 && !/"\/settings"/.test(checkout));
+check("SET7d an old GrovNews checkout link goes to the free blog; nothing sends to a removed card",
+  /if \(parsed\.kind === "grovnews"\) redirect\("\/blog"\);/.test(checkout) && !/#grovnews/.test(checkout));
 
 /* ── SET8 / SET9 ──────────────────────────────────────────────────────── */
 section("SET8/SET9. PHONES AND THEMES — STRUCTURE HERE, PIXELS IN THE LEAD'S PROBE");

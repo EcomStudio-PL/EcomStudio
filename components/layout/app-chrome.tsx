@@ -286,6 +286,13 @@ export async function AppChrome({
           <>
             <main className={footer ? "w-full min-w-0 flex-1" : "w-full min-w-0 flex-1 pb-[var(--page-bottom)] lg:pb-0"}>
               {children}
+              {/* „Zgłoś błąd” for a SIGNED-IN customer reading an info page
+                  (FAQ, Kontakt, documents): the same component, at the end of
+                  the content and before the page's own footer, on the app's
+                  content width (the page's sections are full-bleed). */}
+              <div className="mx-auto w-full max-w-[var(--content-max)] px-[var(--page-x)] pb-6 sm:px-6 lg:px-8 xl:px-10">
+                <FeedbackCTA />
+              </div>
             </main>
             {footer && <div data-home-footer="">{footer}</div>}
           </>

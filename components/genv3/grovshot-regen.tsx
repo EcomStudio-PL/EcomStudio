@@ -26,7 +26,7 @@ const ARM_MS = 5_000;
 
 const newRequestId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : null);
 
-export function ShotRegenButton({ item, compact, variant = "tile" }: { item: GalleryItem; compact: boolean; variant?: "tile" | "cta" }) {
+export function ShotRegenButton({ item, compact, variant = "tile" }: { item: GalleryItem; compact: boolean; variant?: "tile" | "cta" | "bar" }) {
   const { t } = useI18n();
   const shot = item.grovshot;
   const [price, setPrice] = useState<number | null>(shot?.price ?? null);
@@ -88,6 +88,22 @@ export function ShotRegenButton({ item, compact, variant = "tile" }: { item: Gal
   const label = armed
     ? (price !== null ? t("gsv2.sets.regenArm", { n: price }) : t("gsv2.sets.regenArmNoPrice"))
     : (price !== null ? t("gsv2.sets.regenCta", { n: price }) : t("gsv2.sets.regen"));
+  if (variant === "bar") {
+    // The phone's bottom bar: icon over a SHORT label ("Ponów · N kr." →
+    // "Potwierdź · N kr."), one line, the cell's own width — never wrapped.
+    const short = armed
+      ? (price !== null ? t("gsv2.sets.regenArm", { n: price }) : t("gsv2.sets.regenArmNoPrice"))
+      : (price !== null ? t("genv3.regenShortPrice", { n: price }) : t("genv3.regenShort"));
+    return (
+      <button type="button" onClick={click} disabled={busy} data-shot-regen data-bar-regen data-armed={armed || undefined}
+        aria-label={label}
+        className={cn("flex min-h-[48px] w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold disabled:opacity-70",
+          armed ? "bg-accent text-white" : "text-ink active:bg-raised")}>
+        {busy ? <Loader2 size={18} className="shrink-0 animate-spin" aria-hidden /> : <RefreshCw size={18} className="shrink-0" aria-hidden />}
+        <span className="max-w-full truncate whitespace-nowrap">{short}</span>
+      </button>
+    );
+  }
   if (variant === "cta") {
     // The image view's full-width action (the same two steps).
     return (

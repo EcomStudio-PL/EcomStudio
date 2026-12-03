@@ -221,11 +221,8 @@ export function CustomerDrawer({ name, email, credits, creditsTotal, plan, isAdm
         {show("/library") && (
           <Tile href="/library" label={t("topnav.library")} icon={Images} onNavigate={closeNav} badge={badge("/library")} />
         )}
-        {/* GrovNews is listed for staff only at launch (the module, its data
-            and its own server-side entitlement check are unchanged). */}
-        {seesRestricted && show("/grovnews") && (
-          <Tile href="/grovnews" label={t("grovnews.title")} icon={Newspaper} onNavigate={closeNav} badge={badge("/grovnews")} />
-        )}
+        {/* GrovNews is the free public blog: listed for every customer. */}
+        <Tile href="/blog" label={t("grovnews.title")} icon={Newspaper} onNavigate={closeNav} />
         {/* Pomoc is the contact page with its form. */}
         <Tile href={HELP_HREF} label={t("nav.help")} icon={LifeBuoy} onNavigate={closeNav} />
         <Tile href="/settings" label={t("nav.settings")} icon={Settings} onNavigate={closeNav} />

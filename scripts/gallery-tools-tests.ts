@@ -148,7 +148,9 @@ async function main() {
   check("GrovBase Shot V2 orders and the tile's paid retake are prompts-mode tiles",
     /tool: "prompts", operation: "grovshot_v2"/.test(ws) && /tool: "prompts", operation: "grovshot_v2"/.test(read("components/genv3/grovshot-regen.tsx")));
   const lib = read("app/(app)/library/page.tsx");
-  check("the Library page is unchanged: no tool, no operation", /listGalleryItems\(supabase, workspace\.id, \{ limit: FIRST_PAGE, assetType: "image" \}\)/.test(lib));
+  // 03.12.2026: the Library also says `library: true` (its own 10–100 page
+  // cap) — still no tool and no operation, which is what this guards.
+  check("the Library page is unchanged: no tool, no operation", /listGalleryItems\(supabase, workspace\.id, \{ limit: FIRST_PAGE, assetType: "image", library: true \}\)/.test(lib) && !/tool:|operation:/.test(lib));
 
   /* ── E ─────────────────────────────────────────────────────────────────── */
   section("E. the settings card");

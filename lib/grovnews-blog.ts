@@ -21,7 +21,7 @@ import {
  * numbers an AI draft used that its material never stated.
  */
 
-export const SCHEMA_TYPES = ["Article", "NewsArticle"] as const;
+export const SCHEMA_TYPES = ["Article", "NewsArticle", "BlogPosting"] as const;
 export type SchemaType = (typeof SCHEMA_TYPES)[number];
 
 export type FaqItem = { q: string; a: string };

@@ -296,9 +296,8 @@ export function MegaTopbar({ name, email, credits, plan, isAdmin = false, navAdm
                 line inside the popover anyway. */}
             <div className="hidden lg:block">
               <AccountMenu name={name} email={email} credits={credits} plan={plan} isAdmin={isAdmin}
-                // GrovNews is listed for staff only at launch; the module and
-                // its own entitlement check are unchanged.
-                grovnews={seesRestricted && menuVisible(avail, "/grovnews", seesRestricted)} />
+                // GrovNews is the free public blog (/blog): listed for everyone.
+                grovnews />
             </div>
           </>
         )}

@@ -421,7 +421,13 @@
     "deleteMany": "Usuń zaznaczone ({n})",
     "deleted": "Usunięto {n}",
     "confirmDelete": "Usunąć zaznaczone materiały? Znika cała generacja, z której pochodzą — razem z pozostałymi zdjęciami z tej samej serii. Tej operacji nie można cofnąć.",
-    "open": "Otwórz"
+    "open": "Otwórz",
+    "nextPage": "Następna",
+    "prevPage": "Poprzednia",
+    "pagination": "Strony biblioteki",
+    "perPage": "Wyników na stronę",
+    "perPageOption": "{n} / str.",
+    "pageRange": "Wyniki {from}–{to}"
   },
   "history": {
     "title": "Historia",
@@ -5454,7 +5460,11 @@
       "title": "Zdjęcia po Packshot AI",
       "open": "Zdjęcie po Packshot AI {n}",
       "use": "Użyj w kolejnej generacji"
-    }
+    },
+    "regenShort": "Ponów",
+    "regenShortPrice": "Ponów · {n} kr.",
+    "regenModelUnavailable": "Model, który wygenerował to zdjęcie, nie jest już dostępny. Użyj „Popraw z opisem lub zaznaczeniem”, aby świadomie wybrać inny model.",
+    "regenEdit": "Popraw z opisem lub zaznaczeniem…"
   },
   "retouch": {
     "title": "Packshot",
@@ -9357,15 +9367,17 @@
       "faq": "Najczęstsze pytania",
       "tags": "Tagi",
       "related": "Powiązane artykuły",
-      "ctaTitle": "Chcesz codziennie najważniejsze informacje dla e-commerce w jednym miejscu?",
-      "ctaBody": "GrovNews to codzienny przegląd zmian na Allegro, marketplace'ach, w prawie i logistyce — z tym, co konkretnie zrobić.",
+      "ctaTitle": "Twórz zdjęcia produktowe z GrovBase",
+      "ctaBody": "Zamień zdjęcia produktu w gotowe grafiki sprzedażowe: sceny lifestyle, packshoty i miniatury — z zachowaniem wyglądu produktu.",
       "ctaButton": "Otwórz GrovNews",
       "emptyTitle": "Pierwsze artykuły już wkrótce",
       "emptyBody": "Redakcja GrovNews przygotowuje publiczne artykuły. Zajrzyj niedługo.",
       "allArticles": "Wszystkie artykuły",
       "categories": "Kategorie bloga",
       "categoryMetaTitle": "{name} — Blog GrovNews",
-      "categoryDescription": "Artykuły GrovNews z kategorii {name}: zmiany i praktyczne wskazówki dla sprzedawców online."
+      "categoryDescription": "Artykuły GrovNews z kategorii {name}: zmiany i praktyczne wskazówki dla sprzedawców online.",
+      "ctaTry": "Wypróbuj za darmo",
+      "ctaOpen": "Otwórz narzędzie"
     },
     "hero": {
       "title": "Najważniejsze informacje dla e-commerce. Codziennie. Bez szumu.",

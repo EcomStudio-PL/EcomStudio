@@ -220,7 +220,7 @@ export function AccountMenu({ name, email, credits, plan, isAdmin, showName, gro
 
               {/* LINKS */}
               <div className="p-1.5 pt-2">
-                {grovnews && <Item href="/grovnews" icon={Newspaper} label={t("grovnews.title")} />}
+                {grovnews && <Item href="/blog" icon={Newspaper} label={t("grovnews.title")} />}
                 {/* One row per destination: the profile is the first tab of
                     Ustawienia (/profile forwards there), so it has no row of
                     its own. */}
