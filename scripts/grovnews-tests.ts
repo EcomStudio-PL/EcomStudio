@@ -142,14 +142,16 @@ section("D. SERVER — admin first, access before content");
   const art = code(read("app/(app)/grovnews/[slug]/page.tsx"));
   // `listFeed(supabase` without the closing paren: the feed now takes a
   // validated category filter as a second argument (GrovNews UI upgrade).
-  const beforeFeed = feed.indexOf("if (!access && !admin) return <GrovNewsLocked") < feed.indexOf("listFeed(supabase");
-  const beforeArt = art.indexOf("if (!access && !admin) return <GrovNewsLocked") < art.indexOf("getPublishedArticle(supabase");
-  check("/grovnews: no access → locked screen, and the feed is never queried", feed.includes("return <GrovNewsLocked") && beforeFeed);
-  check("/grovnews/[slug]: a direct link without access → locked screen, the post is never read", art.includes("return <GrovNewsLocked") && beforeArt);
+  // 03.12.2026 (pre-launch): GrovNews is the FREE public blog. The members-only
+  // feed is gone — /grovnews and /grovnews/<slug> answer 308 at /blog (the
+  // paywall checks that stood here are replaced, on purpose).
+  check("/grovnews and /grovnews/[slug] only redirect to the public blog, reading and selling nothing",
+    /permanentRedirect\("\/blog"\)/.test(feed) && /permanentRedirect\(`\/blog\/\$\{slug\}`\)/.test(art)
+    && !/supabase|GrovNewsLocked|checkout/.test(feed + art));
   check("the feed and the article ask for PUBLISHED only (drafts / archive never reach the reader)",
     (code(read("lib/services/grovnews.ts")).match(/\.eq\("status", "PUBLISHED"\)\.lte\("published_at"/g) ?? []).length === 2);
-  check("the module sits behind the switchboard (FeatureGate) and behind sign-in",
-    /<FeatureGate feature="grovnews">/.test(read("app/(app)/grovnews/layout.tsx"))
+  check("the old addresses answer 308 before the sign-in gate (next.config), which still covers /grovnews",
+    /source: "\/grovnews", destination: "\/blog", permanent: true/.test(read("next.config.mjs"))
     && isProtectedPath("/grovnews") && isProtectedPath("/grovnews/any-slug") && !isProtectedPath("/grovnewsx"));
   check("drafts are previewed ONLY inside the admin panel", fs.existsSync("app/admin/newsletter/grovnews/wpisy/[id]/podglad/page.tsx")
     && !fs.existsSync("app/(app)/grovnews/preview"));
@@ -164,7 +166,7 @@ section("E. NAVIGATION — drawer yes, one desktop entry (Stage 4), bottom bar u
     (FEATURE_KEYS as readonly string[]).includes("grovnews") && featureDescriptor("grovnews")?.path === "/grovnews"
     && featureDescriptor("grovnews")?.group === "account" && menuVisible(allDefaults(), "/grovnews", false));
   const drawer = read("components/layout/customer-drawer.tsx");
-  check("GrovNews appears in the mobile drawer", /<Tile href="\/grovnews"/.test(drawer));
+  check("GrovNews (the free blog) appears in the mobile drawer for every customer", /<Tile href="\/blog" label=\{t\("grovnews\.title"\)\}/.test(drawer));
   check("…and lights as the current row on its pages", NAV_REGISTRY.includes("/grovnews"));
   check("bottom navigation unchanged: Start, Biblioteka, Generuj, Narzędzia, Profil",
     DOCK_SLOTS.map((s) => s.key).join() === "home,library,generate,tools,profile" && !DOCK_SLOTS.some((s) => s.href.includes("grovnews")),
@@ -175,12 +177,11 @@ section("E. NAVIGATION — drawer yes, one desktop entry (Stage 4), bottom bar u
   // only. The bar gets no link of its own; the dock stays as it is.
   const topbar = read("components/layout/mega-topbar.tsx");
   const account = read("components/layout/account-menu.tsx");
-  // Premiera: the link is listed for staff only (drawer and popover alike);
-  // the module, its switch and its server-side entitlement are unchanged.
-  check("desktop navigation: exactly one GrovNews entry (account popover), staff-only and gated like the drawer row; none in the bar",
-    !/href="\/grovnews"/.test(topbar) && /grovnews=\{seesRestricted && menuVisible\(avail, "\/grovnews", seesRestricted\)\}/.test(topbar)
-    && /seesRestricted && show\("\/grovnews"\)/.test(drawer)
-    && (account.match(/href="\/grovnews"/g) ?? []).length === 1 && /\{grovnews && <Item href="\/grovnews"/.test(account)
+  // 03.12.2026: GrovNews is the free public blog — listed for every customer
+  // (drawer and popover alike), pointing at /blog; still none in the bar.
+  check("desktop navigation: exactly one GrovNews entry (account popover) → /blog, for everyone; none in the bar",
+    !/href="\/(grovnews|blog)"/.test(topbar) && /\bgrovnews \/>/.test(topbar)
+    && (account.match(/href="\/blog"/g) ?? []).length === 1 && /\{grovnews && <Item href="\/blog"/.test(account)
     && !/grovnews/i.test(read("components/layout/topbar.tsx")));
   check("not in the tool search (GrovNews is not a tool)", !SEARCH_CARDS.some((c) => c.key === "grovnews"));
   check("the newsletter admin nav has a GrovNews tab", /href: "\/admin\/newsletter\/grovnews"/.test(read("components/admin/newsletter/nav.tsx")));

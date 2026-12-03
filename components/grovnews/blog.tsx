@@ -163,10 +163,11 @@ export function Breadcrumbs({ items, t }: { items: { label: string; href?: strin
 }
 
 /**
- * "Otwórz GrovNews": a signed-in reader goes to /grovnews, which shows the
- * posts to a subscriber and the locked screen (with the Stage 3 purchase) to
- * everyone else. A visitor gets the site's existing sign-in dialog, which
- * returns them to /grovnews. No access question is asked on this page.
+ * THE WAY FROM AN ARTICLE TO THE TOOLS (GrovNews is a free blog — nothing to
+ * buy here). A signed-in reader opens the tools ("Otwórz narzędzie"); a
+ * visitor gets the site's own sign-up dialog ("Wypróbuj za darmo"), which
+ * lands on the tools afterwards. Where sign-up is not offered yet, the button
+ * is the plain link (the tools page shows its own access state).
  */
 export function BlogCta({ signedIn, showAuth, t }: { signedIn: boolean; showAuth: boolean; t: T }) {
   const button = "cta inline-flex min-h-11 items-center justify-center rounded-xl px-6 text-sm font-semibold";
@@ -184,8 +185,8 @@ export function BlogCta({ signedIn, showAuth, t }: { signedIn: boolean; showAuth
       </div>
       <div className="relative mt-4 shrink-0 sm:mt-0">
         {signedIn || !showAuth
-          ? <Link href="/grovnews" className={button}>{t("grovnews.blog.ctaButton")}</Link>
-          : <AuthLink mode="login" next="/grovnews" className={button}>{t("grovnews.blog.ctaButton")}</AuthLink>}
+          ? <Link href="/tools" className={button}>{t(signedIn ? "grovnews.blog.ctaOpen" : "grovnews.blog.ctaTry")}</Link>
+          : <AuthLink mode="register" next="/tools" className={button}>{t("grovnews.blog.ctaTry")}</AuthLink>}
       </div>
     </aside>
   );

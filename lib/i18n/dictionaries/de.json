@@ -421,7 +421,13 @@
     "deleteMany": "Ausgewählte löschen ({n})",
     "deleted": "{n} gelöscht",
     "confirmDelete": "Ausgewählte Elemente löschen? Die gesamte Generierung wird entfernt, aus der sie stammen — samt der übrigen Bilder daraus. Das kann nicht rückgängig gemacht werden.",
-    "open": "Öffnen"
+    "open": "Öffnen",
+    "nextPage": "Weiter",
+    "prevPage": "Zurück",
+    "pagination": "Bibliotheksseiten",
+    "perPage": "Ergebnisse pro Seite",
+    "perPageOption": "{n} / Seite",
+    "pageRange": "Ergebnisse {from}–{to}"
   },
   "history": {
     "title": "Verlauf",
@@ -5454,7 +5460,11 @@
       "title": "Fotos nach Packshot AI",
       "open": "Foto nach Packshot AI {n}",
       "use": "In der nächsten Generierung verwenden"
-    }
+    },
+    "regenShort": "Neu",
+    "regenShortPrice": "Neu · {n} Cr.",
+    "regenModelUnavailable": "Das Modell, das dieses Bild erzeugt hat, ist nicht mehr verfügbar. Mit „Korrigieren mit Beschreibung oder Markierung“ wählst du bewusst ein anderes Modell.",
+    "regenEdit": "Korrigieren mit Beschreibung oder Markierung…"
   },
   "retouch": {
     "title": "Packshot",
@@ -9357,15 +9367,17 @@
       "faq": "Häufige Fragen",
       "tags": "Tags",
       "related": "Verwandte Artikel",
-      "ctaTitle": "Möchtest du täglich die wichtigsten E-Commerce-Infos an einem Ort?",
-      "ctaBody": "GrovNews ist der tägliche Überblick über Änderungen bei Allegro, auf Marktplätzen, im Recht und in der Logistik — mit dem, was konkret zu tun ist.",
+      "ctaTitle": "Produktfotos mit GrovBase erstellen",
+      "ctaBody": "Mach aus deinen Produktfotos fertige Verkaufsbilder: Lifestyle-Szenen, Packshots und Thumbnails — das Produkt bleibt genau so, wie es ist.",
       "ctaButton": "GrovNews öffnen",
       "emptyTitle": "Die ersten Artikel erscheinen bald",
       "emptyBody": "Die GrovNews-Redaktion bereitet öffentliche Artikel vor. Schau bald wieder vorbei.",
       "allArticles": "Alle Artikel",
       "categories": "Blog-Kategorien",
       "categoryMetaTitle": "{name} — GrovNews-Blog",
-      "categoryDescription": "GrovNews-Artikel in der Kategorie {name}: Änderungen und praktische Hinweise für Onlinehändler."
+      "categoryDescription": "GrovNews-Artikel in der Kategorie {name}: Änderungen und praktische Hinweise für Onlinehändler.",
+      "ctaTry": "Kostenlos ausprobieren",
+      "ctaOpen": "Tool öffnen"
     },
     "hero": {
       "title": "Das Wichtigste für E-Commerce. Täglich. Ohne Rauschen.",

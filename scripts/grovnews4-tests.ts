@@ -195,11 +195,14 @@ async function main() {
     check(`P4/P5/P6 the ${PUBLIC.length} public files never reach a premium post, research, an admin note or admin code`, PUBLIC.length >= 6 && leaks.length === 0, leaks.join(" | "));
     const reader = code(read("lib/server/grovnews-blog.ts"));
     const rpcs = [...reader.matchAll(/\.rpc\("(\w+)"/g)].map((x) => x[1]).sort();
-    check("the public reader's only doors are the three public functions (no table read at all)",
-      rpcs.join() === "grovnews_public_article,grovnews_public_feed,grovnews_public_sitemap" && !/\.from\(/.test(reader.replace(/createClient|getGlobalSections|getNavPages|getPublicSite|getPlatformAccess/g, "")),
+    // 03.12.2026 (pre-launch, 0189): GrovNews is the FREE public blog — published
+    // posts are read through the same public functions (one more door maps an old
+    // post slug to its public version). Checks below updated on purpose.
+    check("the public reader's only doors are the four public functions (no table read at all)",
+      rpcs.join() === "grovnews_public_article,grovnews_public_feed,grovnews_public_sitemap,grovnews_public_slug_for" && !/\.from\(/.test(reader.replace(/createClient|getGlobalSections|getNavPages|getPublicSite|getPlatformAccess/g, "")),
       rpcs.join());
     check("…through an ANONYMOUS client, cached under one tag the admin clears",
-      /createAnonClient\(SUPABASE_URL, SUPABASE_ANON_KEY\)/.test(reader) && (reader.match(/tags: \[BLOG_TAG\]/g) ?? []).length === 3
+      /createAnonClient\(SUPABASE_URL, SUPABASE_ANON_KEY\)/.test(reader) && (reader.match(/tags: \[BLOG_TAG\]/g) ?? []).length === 4
       && /revalidateTag\(BLOG_TAG\)/.test(read("app/actions/grovnews-blog.ts")));
     const mig = read("supabase/migrations/0124_grovnews_public_articles.sql");
     const fns = [...mig.matchAll(/create function public\.(grovnews_public_\w+)\([\s\S]*?\$\$([\s\S]*?)\$\$;/g)];
@@ -216,8 +219,8 @@ async function main() {
     check("premium routes stay behind the session; /blog does not", isProtectedPath("/grovnews") && isProtectedPath("/grovnews/x")
       && !isProtectedPath("/blog") && !isProtectedPath("/blog/x") && !isProtectedPath("/blog/kategoria/allegro"));
     const premiumPages = code(read("app/(app)/grovnews/page.tsx") + read("app/(app)/grovnews/[slug]/page.tsx"));
-    check("the premium pages are unchanged in what they tell a crawler (noindex, no headline)",
-      (premiumPages.match(/robots: \{ index: false \}/g) ?? []).length === 2);
+    check("the old member pages render nothing for a crawler: they only redirect to /blog (308)",
+      (premiumPages.match(/permanentRedirect\(/g) ?? []).length === 2 && !/<GrovNewsArticle|<GrovNewsFeed/.test(premiumPages));
   }
 
   /* ── S ──────────────────────────────────────────────────────────────────── */
@@ -389,10 +392,13 @@ async function main() {
       && !DOCK_SLOTS.some((s) => s.href.includes("grovnews") || s.href.includes("blog")));
     const top = read("components/layout/mega-topbar.tsx");
     const account = read("components/layout/account-menu.tsx");
-    check("desktop: ONE GrovNews entry — in the account popover (every desktop width), gated like the drawer row; the bar is unchanged",
-      (account.match(/href="\/grovnews"/g) ?? []).length === 1 && !/href="\/grovnews"/.test(top)
-      && /grovnews=\{menuVisible\(avail, "\/grovnews", seesRestricted\)\}/.test(top));
-    check("the public header is not hardcoded (a Blog link is a CMS global-header item)", !/\/blog/.test(read("components/cms/site-shell.tsx")));
+    check("desktop: ONE GrovNews entry — in the account popover (every desktop width) → /blog, for everyone; the bar is unchanged",
+      (account.match(/href="\/blog"/g) ?? []).length === 1 && !/href="\/(grovnews|blog)"/.test(top) && /\bgrovnews \/>/.test(top));
+    // The brief now asks for „GrovNews” in the public menu and footer: ONE
+    // constant, deduplicated against a CMS item pointing at /blog.
+    check("the public header and footer carry „GrovNews” → /blog once (a CMS item for /blog is not doubled)",
+      /const BLOG_LINK = \{ label: "GrovNews", url: "\/blog" \} as const;/.test(read("components/cms/site-shell.tsx"))
+      && /base\.some\(\(l\) => l\.url === BLOG_LINK\.url\)/.test(read("components/cms/site-shell.tsx")));
     const files = [...walk("app/blog", /\.tsx$/), "components/grovnews/blog.tsx", "components/admin/grovnews/blog-editor.tsx",
       "components/admin/grovnews/blog-actions.tsx", ...walk("app/admin/newsletter/grovnews/blog", /\.tsx$/)];
     const keys = new Set<string>();
@@ -402,11 +408,12 @@ async function main() {
     check(`${keys.size} literal keys used by the Stage 4 files resolve in pl, en and de`, keys.size > 40 && missing.length === 0, missing.join(", "));
     const warn = ["clickbait", "caps", "exclaim", "long", "sameTitle", "numbers"];
     check("the warning family is complete in every language", ([pl, en, de] as unknown[]).every((dict) => warn.every((w) => typeof lookup(dict, `grovnewsAdm.blog.warn.${w}`) === "string")));
-    check("the CTA says what the brief says", lookup(pl, "grovnews.blog.ctaTitle") === "Chcesz codziennie najważniejsze informacje dla e-commerce w jednym miejscu?"
-      && lookup(pl, "grovnews.blog.ctaButton") === "Otwórz GrovNews");
+    check("the CTA leads to the tools (pre-launch brief): „Wypróbuj za darmo” / „Otwórz narzędzie”",
+      lookup(pl, "grovnews.blog.ctaTry") === "Wypróbuj za darmo" && lookup(pl, "grovnews.blog.ctaOpen") === "Otwórz narzędzie");
     const blog = code(read("components/grovnews/blog.tsx"));
-    check("CTA: a signed-in reader goes to /grovnews (locked screen + offer there); a visitor gets the existing sign-in dialog, back to /grovnews",
-      /signedIn \|\| !showAuth\s*\?\s*<Link href="\/grovnews"/.test(blog) && /<AuthLink mode="login" next="\/grovnews"/.test(blog));
+    check("CTA: a signed-in reader opens the tools; a visitor gets the site's sign-up dialog, landing on the tools; nothing to buy",
+      /signedIn \|\| !showAuth\s*\?\s*<Link href="\/tools"/.test(blog) && /<AuthLink mode="register" next="\/tools"/.test(blog)
+      && !/(href|next)="\/grovnews|\/checkout/.test(blog));
   }
 
   console.log(failures ? `\n${failures} GrovNews Stage 4 test(s) failed.` : "\nAll GrovNews Stage 4 tests passed.");

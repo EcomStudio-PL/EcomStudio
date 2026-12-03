@@ -257,7 +257,8 @@ async function main() {
   {
     // Untouched by the /plany task: byte-identical to the pre-task release (f579637).
     const FROZEN: [string, string][] = [
-      ["app/(app)/checkout/page.tsx", "2fca9f8520c44682ebc3669a497ef31a0a0b3b2957f40284359d14c72f31a8c8"],
+      // 03.12.2026: kind=grovnews → /blog (Premium retired); plan/top-up paths unchanged.
+      ["app/(app)/checkout/page.tsx", "e9a34834a13dfc1cbc2c1ceb7ebba3091b6dbeab4ea86ea217e908710cc957a9"],
       ["lib/plans/credit-price.ts", "c3ebca6452053a0157eee7bf0fd8c1bdc767593f2e082941951ba02b30aff95c"],
       ["lib/plans/capabilities.ts", "d60ae58bcea9ba6747bb6a3ca978e36a527696b14045b80f33d2930651f19ca6"],
       ["app/actions/billing.ts", "f9feeb8aad93a24806a1de1e0fbd9a3ab929c055cce382e3436f9700e4d862c2"],
@@ -276,7 +277,8 @@ async function main() {
     const REPINNED: [string, string][] = [
       // + recheckTopupAction: the pre-confirm re-check (was 9b8ab0ca… before the task).
       ["app/actions/checkout.ts", "86d870410f3cb2dbcaead0f3af84131f3dd3fb0032bed4b434f0e926c10574ea"],
-      ["lib/server/checkout.ts", "910d7cda06fa604513452fd77154698d595d021ef4d0285fda14370a60a86c20"],
+      // 03.12.2026: beginGrovNews refuses (grovnews_unavailable) before Stripe; plan/top-up paths unchanged.
+      ["lib/server/checkout.ts", "b8fc680ba05601e344233b91c4c2bac1642b1e475f855fdab2915bdea9571d76"],
       ["lib/server/billing.ts", "a0c36b4f60cf0fcb13594b697676f845fa1a51c29544361304bd2c0364228010"],
       ["lib/server/pricing-offer.ts", "cb1ee28baa65c427bcf1c468d0e4e9348e346be54bf1ab58ba0e19aa1eb84dc9"],
       ["lib/server/stripe-migrate.ts", "96eb6003a8409745870ee1ef72df2b7aee3acfcbb154504b1cf6c2286e59e4d7"],

@@ -1,5 +1,6 @@
 "use server";
-import { revalidatePath } from "next/cache";
+import { BLOG_TAG } from "@/lib/server/grovnews-blog";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/services/audit";
 import type { Json } from "@/lib/database.types";
@@ -36,7 +37,9 @@ const inEdition = (e: { message?: string }) => (e.message ?? "").includes("grovn
 
 function revalidateAll() {
   revalidatePath("/admin/newsletter/grovnews", "layout");
-  revalidatePath("/grovnews", "layout");
+  // Published posts ARE the public blog now (0189).
+  revalidateTag(BLOG_TAG);
+  revalidatePath("/blog", "layout");
 }
 
 /* ── posts ─────────────────────────────────────────────────────────────────── */

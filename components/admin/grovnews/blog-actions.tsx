@@ -6,6 +6,8 @@ import { Archive, Eye, Globe, Pencil, Send, Undo2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/provider";
 import { toast } from "@/lib/notify";
 import { createPublicFromPostAction, setPublicArticleStatusAction } from "@/app/actions/grovnews-blog";
+
+const CREATE_PUBLIC_COPY = false as boolean;
 import type { PostStatus } from "@/lib/grovnews";
 
 const BASE = "/admin/newsletter/grovnews/blog";
@@ -93,6 +95,9 @@ export function PublicVersionButton({ postId, publicId = null, compact = false }
       </Link>
     );
   }
+  // A published post is on /blog itself (0189): no second, "public" copy is
+  // created any more — only an existing one can be opened (above).
+  if (!CREATE_PUBLIC_COPY) return null;
   const create = () => start(async () => {
     const res = await createPublicFromPostAction(postId);
     if (!res.ok) { toast.error(t(BLOG_ERROR_KEY[res.error] ?? "common.error")); return; }

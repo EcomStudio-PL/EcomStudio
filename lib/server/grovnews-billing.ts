@@ -59,7 +59,16 @@ export type GrovNewsBilling = {
 
 /** A Price that may be sold: sales on, and Stripe's confirmed amount is the
  *  displayed amount — the same parity rule `sellable()` applies to plans. */
+/**
+ * GROVNEWS PREMIUM IS RETIRED (03.12.2026): GrovNews is a free public blog
+ * (/blog). No new purchase may start — whatever the stored sales switch says,
+ * from any page, old URL, server action or direct checkout call. Existing
+ * subscriptions, invoices and the Stripe webhook keep working untouched.
+ */
+export const GROVNEWS_PREMIUM_RETIRED = true;
+
 export function grovNewsSellable(b: GrovNewsBilling | null): b is GrovNewsBilling & { stripe_price_id: string; price_cents: number } {
+  if (GROVNEWS_PREMIUM_RETIRED) return false;
   return Boolean(b && b.sales_enabled && b.sync_status === "synced" && b.stripe_price_id
     && typeof b.price_cents === "number" && b.stripe_price_cents === b.price_cents);
 }

@@ -109,178 +109,33 @@ const tablesWith = (posts: unknown[]) => ({ grovnews_posts: posts, grovnews_cate
 const noParams = { searchParams: Promise.resolve({}) };
 const postQueries = (log: { from: Query[] }) => log.from.filter((q) => q.table === "grovnews_posts");
 
-async function feedHtml(rpc: Record<string, unknown>, admin: boolean, params: Record<string, string> = {}, posts: unknown[] = [post("a"), post("b")]) {
-  const db = fakeDb({ grovnews_launch_ensure: { status: "noop" }, ...rpc }, tablesWith(posts));
-  env(db.client, admin);
-  const html = renderToStaticMarkup(await GrovNewsPage({ searchParams: Promise.resolve(params) }));
-  return { html, log: db.log };
-}
-
 async function main() {
-  /* ── S1 ───────────────────────────────────────────────────────────────── */
-  section("S1. NO ACCESS — the premium hero, the existing checkout, and no post query");
+  /* ── R ────────────────────────────────────────────────────────────────── */
+  // 03.12.2026 (pre-launch): GrovNews Premium is retired — GrovNews is the free
+  // public blog. The paywalled member feed (S1–S6, C, E1–E2 of this file) no
+  // longer exists, so its render checks were replaced by the redirect checks
+  // below; the reader's content rendering (E3–E7) and the Pulpit stay.
+  section("R. RETIRED PREMIUM FEED — /grovnews answers 308 at /blog");
   {
-    const { html, log } = await feedHtml({ grovnews_has_access: false, grovnews_my_state: noAccessState, grovnews_offer: OFFER }, false);
-    check("S1 locked view rendered", html.includes("data-grovnews-locked"));
-    check("S1 'Kup dostęp' CTA → /checkout?kind=grovnews", html.includes('href="/checkout?kind=grovnews"') && html.includes(pl.grovnews.hero.cta));
-    check("S1 hero copy + the five ✓ points", html.includes(pl.grovnews.hero.title)
-      && ["marketplace", "ai", "law", "trade", "digest"].every((k) => html.includes((pl.grovnews.hero.points as Record<string, string>)[k])));
-    check("S1 no grovnews_posts query and no edition RPC", postQueries(log).length === 0 && !log.rpc.includes("grovnews_current_edition"),
-      JSON.stringify({ from: log.from.map((q) => q.table), rpc: log.rpc }));
-    check("S1 the launch claim ran before access was asked", log.rpc.indexOf("grovnews_launch_ensure") === 0
-      && log.rpc.indexOf("grovnews_launch_ensure") < log.rpc.indexOf("grovnews_has_access"));
-    check("S1 locked view reveals no post data (title, count, category chips)", !html.includes(SECRET) && !html.includes("data-grovnews-card")
-      && !html.includes("data-grovnews-filter") && !html.includes("Źródła: "));
-
-    const soon = await feedHtml({ grovnews_has_access: false, grovnews_my_state: noAccessState, grovnews_offer: { available: false } }, false);
-    check("S1b sales off → honest 'soon', no checkout link", soon.html.includes("data-grovnews-soon") && !soon.html.includes("/checkout?kind=grovnews")
-      && soon.html.includes(pl.grovnews.lockedSoon));
-
-    const pastDue = await feedHtml({
-      grovnews_has_access: false, grovnews_offer: OFFER,
-      grovnews_my_state: { ...noAccessState, paid: { status: "past_due", live: true, has_access: false, price_cents: 2900, currency: "PLN" } },
-    }, false);
-    check("S1c a live subscription without access (payment failed) → manage it, never a second purchase",
-      pastDue.html.includes("data-grovnews-manage") && pastDue.html.includes('href="/settings?tab=subscriptions#grovnews"')
-      && !pastDue.html.includes("/checkout?kind=grovnews"));
-
-    const db = fakeDb({ grovnews_has_access: false, grovnews_my_state: noAccessState, grovnews_offer: OFFER }, tablesWith([post("a")]));
-    env(db.client, false);
-    const art = renderToStaticMarkup(await GrovNewsArticlePage({ params: Promise.resolve({ slug: "a" }) }));
-    check("S1d a direct article link without access → locked, the post is never read",
-      art.includes("data-grovnews-locked") && postQueries(db.log).length === 0 && !art.includes(SECRET));
-  }
-
-  /* ── S2 ───────────────────────────────────────────────────────────────── */
-  section("S2. PAID — the active card and the way to manage the subscription");
-  {
-    const paidState = {
-      access: true, sources: [], offer: OFFER, launch: null,
-      paid: { status: "active", live: true, has_access: true, price_cents: 1990, currency: "PLN",
-        current_period_end: "2026-10-26T10:00:00Z", paid_through: "2026-10-26T10:00:00Z", cancel_at_period_end: false },
+    const digest = async (f: () => unknown) => {
+      try { await f(); return ""; } catch (e) { return String((e as { digest?: string }).digest ?? (e as Error).message); }
     };
-    const { html, log } = await feedHtml({ grovnews_has_access: true, grovnews_my_state: paidState }, false);
-    check("S2 card 'GrovNews Premium ● Aktywny', type PAID", html.includes('data-grovnews-access="PAID"')
-      && html.includes(pl.grovnews.status.title) && html.includes(pl.grovnews.status.active) && html.includes(pl.grovnews.status.kind.PAID));
-    check("S2 'Zarządzaj subskrypcją' → /settings?tab=subscriptions#grovnews",
-      html.includes('href="/settings?tab=subscriptions#grovnews"') && html.includes(pl.grovnews.status.manage));
-    check("S2 the subscriber's OWN price (19,90 zł, not the 29,00 offer) and the next renewal date",
-      html.includes(formatMoney(1990, "PLN", "pl")) && !html.includes(formatMoney(2900, "PLN", "pl"))
-      && html.includes(formatWarsawDate("2026-10-26T10:00:00Z", "pl")));
-    check("S2 no buy CTA for a subscriber", !html.includes("/checkout?kind=grovnews"));
-    check("S2 the feed is read (PUBLISHED only) and the edition asked for", postQueries(log).length === 1 && log.rpc.includes("grovnews_current_edition")
-      && postQueries(log)[0].ops.some(([op, col, v]) => op === "eq" && col === "status" && v === "PUBLISHED"));
-    check("S2 cards: category, headline, lead, 'Źródła: 2', read time, 'Czytaj'", html.includes("data-grovnews-card=\"a\"")
-      && html.includes("Źródła: 2") && html.includes(pl.grovnews.card.read) && html.includes("4 min czytania"));
-
-    const cancelling = grovnewsAccessView(parseGrovNewsState({ ...paidState, paid: { ...paidState.paid, cancel_at_period_end: true } }), false);
-    check("S2b cancelling → no renewal, access until paid_through", cancelling?.kind === "PAID" && cancelling.renewsOn === null
-      && cancelling.endsOn === "2026-10-26T10:00:00Z");
-  }
-
-  /* ── S3 ───────────────────────────────────────────────────────────────── */
-  section("S3. LAUNCH BONUS — access until the bonus date, no buy button");
-  {
-    const until = "2026-12-31T12:00:00Z";
-    const state = { access: true, sources: ["LAUNCH_BONUS"], offer: OFFER, paid: null,
-      launch: { access_granted: true, access_expires_at: until, forever: false } };
-    const { html } = await feedHtml({ grovnews_has_access: true, grovnews_my_state: state }, false);
-    check("S3 type LAUNCH BONUS with its end date", html.includes('data-grovnews-access="LAUNCH_BONUS"')
-      && html.includes(pl.grovnews.status.kind.LAUNCH_BONUS) && html.includes(formatWarsawDate(until, "pl")));
-    check("S3 no checkout wall, no manage-subscription link", !html.includes("/checkout?kind=grovnews") && !html.includes("data-grovnews-manage"));
-    const forever = grovnewsAccessView(parseGrovNewsState({ ...state, launch: { access_granted: true, access_expires_at: null, forever: true } }), false);
-    check("S3b a forever bonus → 'bez limitu', no invented date", forever?.forever === true && forever.until === null);
-    const promo = grovnewsAccessView(parseGrovNewsState({ ...state, sources: ["PROMO", "ADMIN_GRANT"], launch: null }), false);
-    check("S3c PROMO first, ADMIN_GRANT beside it, no guessed end date", promo?.kind === "PROMO" && promo.also.join() === "ADMIN_GRANT"
-      && promo.until === null && !promo.forever);
-  }
-
-  /* ── S4 ───────────────────────────────────────────────────────────────── */
-  section("S4. ADMIN without an entitlement — reads, no checkout wall");
-  {
-    const { html, log } = await feedHtml({ grovnews_has_access: false, grovnews_my_state: noAccessState }, true);
-    check("S4 no locked view, card type ADMIN", !html.includes("data-grovnews-locked") && html.includes('data-grovnews-access="ADMIN"'));
-    check("S4 no checkout link", !html.includes("/checkout?kind=grovnews"));
-    check("S4 the feed is read", postQueries(log).length === 1 && html.includes("data-grovnews-feed"));
-    check("S4 no access and not admin → no card at all (view is null)", grovnewsAccessView(parseGrovNewsState(noAccessState), false) === null);
-  }
-
-  /* ── S5 ───────────────────────────────────────────────────────────────── */
-  section("S5. PRICE — exactly the offer config through formatMoney");
-  {
-    for (const cents of [2900, 1999]) {
-      const { html } = await feedHtml({ grovnews_has_access: false, grovnews_my_state: noAccessState,
-        grovnews_offer: { available: true, price_cents: cents, currency: "PLN" } }, false);
-      const shown = /data-grovnews-price="true">([^<]+)</.exec(html)?.[1] ?? /data-grovnews-price[^>]*>([^<]+)</.exec(html)?.[1];
-      check(`S5 ${cents} grosze → "${formatMoney(cents, "PLN", "pl")}"`, shown === formatMoney(cents, "PLN", "pl"), String(shown));
-    }
-  }
-
-  /* ── S6 ───────────────────────────────────────────────────────────────── */
-  section("S6. NO NEW PURCHASE PATH — the page only links to the existing checkout");
-  {
-    const files = ["app/(app)/grovnews/page.tsx", "app/(app)/grovnews/[slug]/page.tsx", "components/grovnews/reader.tsx",
-      "components/grovnews/access-card.tsx", "lib/services/grovnews.ts"];
-    const src = files.map((f) => code(read(f))).join("\n");
-    check("S6 no Stripe, no checkout code, no server action, no fetch in the reader files",
-      !/stripe|beginGrovNews|priceGrovNews|lib\/server\/checkout|@\/app\/actions|\bfetch\(|"use server"|"use client"/i.test(src));
-    const hrefs = [...src.matchAll(/\/checkout[^"'`\s]*/g)].map((m) => m[0]);
-    check("S6 the only checkout target is /checkout?kind=grovnews", hrefs.length >= 1 && hrefs.every((h) => h === "/checkout?kind=grovnews"), hrefs.join(", "));
-    check("S6 the checkout itself still refuses a second subscription (existing guard untouched)",
-      /grovnewsAlreadyActive|grovnews_checkout_begin/.test(read("lib/server/checkout.ts") + read("lib/server/grovnews-billing.ts")));
-    check("S6 access order pinned: launch claim → access → locked return before any post query",
-      ["app/(app)/grovnews/page.tsx", "app/(app)/grovnews/[slug]/page.tsx"].every((f) => {
-        const c = code(read(f));
-        const lock = c.indexOf("if (!access && !admin) return <GrovNewsLocked");
-        return c.indexOf("await ensureLaunchBonus(supabase)") < c.indexOf("hasActiveGrovNewsAccess(supabase)") && lock > 0
-          && lock < Math.min(...["listFeed(", "getPublishedArticle(", "getCurrentEdition("].map((k) => c.indexOf(k)).filter((i) => i >= 0));
-      }));
-    check("S6 FeatureGate still wraps the module", /<FeatureGate feature="grovnews">/.test(read("app/(app)/grovnews/layout.tsx")));
-  }
-
-  /* ── C ────────────────────────────────────────────────────────────────── */
-  section("C. CATEGORY FILTER — DB categories, validated slug, filtered in the database");
-  {
-    check("C1 an active slug → its row", pickCategory(CATS, "ai")?.id === "c-ai");
-    check("C2 inactive / unknown / malformed / oversize → ignored (null)", [
-      "stara", "nie-ma", "../ai", "AI", "ai;drop", "", "a".repeat(200), 5, null, undefined,
-    ].every((v) => pickCategory(CATS, v) === null));
-    check("C3 ?category=a&category=b → the first value only", pickCategory(CATS, ["prawo", "ai"])?.id === "c-law");
-    const paid = { grovnews_has_access: true, grovnews_my_state: { ...noAccessState, access: true, sources: ["PROMO"] } };
-    const on = await feedHtml(paid, false, { category: "ai" });
-    const q = postQueries(on.log)[0];
-    check("C4 ?category=ai → eq(category_id, <id>) on the posts query, no edition hero",
-      !!q && q.ops.some(([op, col, v]) => op === "eq" && col === "category_id" && v === "c-ai") && !on.log.rpc.includes("grovnews_current_edition"));
-    check("C5 chips are the DB's ACTIVE categories (inactive one absent), the chosen one marked",
-      on.html.includes("Sztuczna inteligencja") && on.html.includes("Prawo testowe") && !on.html.includes("Stara kategoria")
-      && /aria-current="page"[^>]*data-grovnews-category="ai"|data-grovnews-category="ai"[^>]*aria-current="page"/.test(on.html));
-    const bogus = await feedHtml(paid, false, { category: "../../etc" });
-    check("C6 an invalid slug → the full feed, no category filter", !postQueries(bogus.log)[0].ops.some(([, col]) => col === "category_id"));
-    const reader = code(read("components/grovnews/reader.tsx"));
-    // The seeded category slugs (0119) must not appear as a list in code; the
-    // hero's five selling points are copy keys, not categories.
-    const SEEDED = ["allegro", "olx", "amazon", "e-commerce", "marketing", "prawo", "podatki", "import-i-hurt", "logistyka", "trendy"];
-    check("C7 no hardcoded category list in the reader (chips come from the categories prop)",
-      !SEEDED.some((slug) => reader.includes(`"${slug}"`)) && !/grovnews\.topics\./.test(reader) && /categories\.map\(\(c\) =>/.test(reader));
-    const empty = await feedHtml(paid, false, { category: "prawo" }, []);
-    check("C8 empty category → its own message + 'Wszystkie'", empty.html.includes(pl.grovnews.empty.categoryTitle) && empty.html.includes('href="/grovnews"'));
+    const feed = await digest(() => GrovNewsPage());
+    check("R1 /grovnews → 308 /blog", /NEXT_REDIRECT/.test(feed) && /;\/blog;308/.test(feed), feed);
+    const art = await digest(() => GrovNewsArticlePage({ params: Promise.resolve({ slug: "a-b" }) }));
+    check("R2 /grovnews/<slug> → 308 /blog/<slug>", /;\/blog\/a-b;308/.test(art), art);
+    const cfg = read(fs.existsSync("next.config.ts") ? "next.config.ts" : "next.config.mjs");
+    check("R3 next.config answers before the sign-in gate (both addresses, permanent)",
+      /source: "\/grovnews", destination: "\/blog", permanent: true/.test(cfg)
+      && /source: "\/grovnews\/:slug", destination: "\/blog\/:slug", permanent: true/.test(cfg));
+    const src = ["app/(app)/grovnews/page.tsx", "app/(app)/grovnews/[slug]/page.tsx"].map((f) => code(read(f))).join("\n");
+    check("R4 the old routes read nothing and sell nothing", !/supabase|checkout|stripe|listFeed|getPublishedArticle/i.test(src));
+    check("R5 settings no longer show a GrovNews card", !/GrovNewsBillingCard|grovnews_my_state/.test(code(read("app/(app)/settings/page.tsx"))));
   }
 
   /* ── E ────────────────────────────────────────────────────────────────── */
-  section("E. EMPTY STATE, EDITION HERO, ARTICLE ANCHORS");
+  section("E. ARTICLE CONTENT RENDERING (shared by the blog)");
   {
-    const paid = { grovnews_has_access: true, grovnews_my_state: { ...noAccessState, access: true, sources: ["ADMIN_GRANT"] } };
-    const { html } = await feedHtml(paid, false, {}, []);
-    check("E1 'Pierwsze wydanie GrovNews jest przygotowywane.' + what will appear here", html.includes(pl.grovnews.empty.title)
-      && Object.values(pl.grovnews.empty.points).every((p) => html.includes(p)));
-    check("E1 the PL copy is the brief's sentence", pl.grovnews.empty.title === "Pierwsze wydanie GrovNews jest przygotowywane.");
-
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const ed = await feedHtml({ ...paid, grovnews_current_edition: { date: today, title: "GrovNews — dziś", intro: "Wstęp.",
-      posts: [{ id: "p1", slug: "grovnews-dzis", title: "GrovNews — dziś", excerpt: "Pięć tematów.", featured: true, read_minutes: 5 }] } }, false);
-    check("E2 today's edition hero with a 'Czytaj wydanie' link to the article", ed.html.includes(`data-grovnews-edition-box="${today}"`)
-      && ed.html.includes('href="/grovnews/grovnews-dzis"') && ed.html.includes(pl.grovnews.edition.cta));
-
     const blocks = parseContent("Wstęp.\n\n## 1. Allegro zmienia prowizje\n\nTekst.\n\n> **Oryginał:** \"Fees change.\"\n\n> **Tłumaczenie PL:** Opłaty się zmieniają.\n\n## 2. Drugi temat\n\n## Bez numeru\n\n### W skrócie\n\n- a");
     const body = renderToStaticMarkup(createElement(ContentBlocks, { blocks }));
     check("E3 '## N. title' headings get stable ids t1, t2 (the mail's #tN links)", body.includes('id="t1"') && body.includes('id="t2"')

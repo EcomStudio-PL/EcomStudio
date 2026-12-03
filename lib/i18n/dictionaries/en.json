@@ -421,7 +421,13 @@
     "deleteMany": "Delete selected ({n})",
     "deleted": "Deleted {n}",
     "confirmDelete": "Delete the selected items? The whole generation they came from goes with them, including its other images. This cannot be undone.",
-    "open": "Open"
+    "open": "Open",
+    "nextPage": "Next",
+    "prevPage": "Previous",
+    "pagination": "Library pages",
+    "perPage": "Results per page",
+    "perPageOption": "{n} / page",
+    "pageRange": "Results {from}–{to}"
   },
   "history": {
     "title": "History",
@@ -5454,7 +5460,11 @@
       "title": "Photos after Packshot AI",
       "open": "Photo after Packshot AI {n}",
       "use": "Use in the next generation"
-    }
+    },
+    "regenShort": "Redo",
+    "regenShortPrice": "Redo · {n} cr.",
+    "regenModelUnavailable": "The model that generated this image is no longer available. Use “Correct with a description or marks” to choose another model.",
+    "regenEdit": "Correct with a description or marks…"
   },
   "retouch": {
     "title": "Packshot",
@@ -9357,15 +9367,17 @@
       "faq": "Frequently asked questions",
       "tags": "Tags",
       "related": "Related articles",
-      "ctaTitle": "Want the most important e-commerce news in one place, every day?",
-      "ctaBody": "GrovNews is a daily briefing on changes at Allegro, marketplaces, law and logistics — with what to actually do about them.",
+      "ctaTitle": "Create product photos with GrovBase",
+      "ctaBody": "Turn your product photos into ready-to-sell images: lifestyle scenes, packshots and thumbnails — with the product kept exactly as it is.",
       "ctaButton": "Open GrovNews",
       "emptyTitle": "The first articles are coming soon",
       "emptyBody": "The GrovNews editors are preparing public articles. Check back soon.",
       "allArticles": "All articles",
       "categories": "Blog categories",
       "categoryMetaTitle": "{name} — GrovNews Blog",
-      "categoryDescription": "GrovNews articles in {name}: changes and practical guidance for online sellers."
+      "categoryDescription": "GrovNews articles in {name}: changes and practical guidance for online sellers.",
+      "ctaTry": "Try it for free",
+      "ctaOpen": "Open the tool"
     },
     "hero": {
       "title": "The e-commerce news that matters. Every day. No noise.",

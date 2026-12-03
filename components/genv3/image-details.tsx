@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { ShotRegenButton } from "@/components/genv3/grovshot-regen";
+import { QuickRegenButton, type QuickRegen } from "@/components/genv3/quick-regen";
 import type { GalleryItem } from "@/components/genv3/types";
 import { ratioName } from "@/components/genv3/ratio-options";
 import { fileNameFor, saveBlob } from "@/lib/save-image";
@@ -57,14 +58,18 @@ function previewActionsEnabled(): Promise<boolean> {
     .catch(() => false);
   return actionsAnswer;
 }
-export function ImageDetails({ items, index, onIndex, onClose, canRegenerate = true, onRegenerate, onFavorite, onDelete, onNote, onUnlock }: {
+export function ImageDetails({ items, index, onIndex, onClose, canRegenerate = true, onRegenerate, quickRegen, onFavorite, onDelete, onNote, onUnlock }: {
   items: GalleryItem[];
   index: number;
   onIndex: (i: number) => void;
   onClose: () => void;
   /** False where no engine can serve a retake — the button is then absent. */
   canRegenerate?: boolean;
+  /** Opens the CORRECTION editor (description / marks / another model). */
   onRegenerate: (item: GalleryItem) => void;
+  /** The plain two-step retake ("Wygeneruj ponownie · N kr." → "Potwierdź").
+   *  Without it there is no plain retake here (the library). */
+  quickRegen?: QuickRegen;
   onFavorite: (item: GalleryItem) => void;
   onDelete: (item: GalleryItem) => void;
   onNote: (item: GalleryItem, note: string) => void;
@@ -93,6 +98,8 @@ export function ImageDetails({ items, index, onIndex, onClose, canRegenerate = t
   useEffect(() => { let alive = true; void previewActionsEnabled().then((on) => { if (alive) setActionsOn(on); }); return () => { alive = false; }; }, []);
   /** The phone's „⋯” menu. */
   const [moreOpen, setMoreOpen] = useState(false);
+  /** The bottom bar's retake cell: GrovShot's own, or the plain two-step one. */
+  const hasRegen = Boolean(item?.grovshot) || (canRegenerate && Boolean(quickRegen));
   useEffect(() => { setMoreOpen(false); }, [item.assetId]);
 
   // THIS PREFETCH WENT WITH "PRZED / PO". It existed to have the job's first
@@ -619,12 +626,15 @@ export function ImageDetails({ items, index, onIndex, onClose, canRegenerate = t
           {/* The one thing this panel exists to lead to, at full width. */}
           {/* GrovBase Shot: one more generation of THIS shot, priced on the button (two steps). */}
           <div className="hidden sm:block">
-            {item.grovshot ? <ShotRegenButton item={item} compact={false} variant="cta" /> : canRegenerate && (
-              <button type="button" onClick={() => onRegenerate(item)} data-regen-cta
-                className="cta flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-semibold">
-                <Sparkles size={15} aria-hidden />
-                {t("genv3.regen")}
-              </button>
+            {item.grovshot ? <ShotRegenButton item={item} compact={false} variant="cta" /> : canRegenerate && quickRegen && (
+              <>
+                <QuickRegenButton item={item} regen={quickRegen} variant="cta" />
+                {/* The correction editor stays — reached on purpose, never by the plain retake. */}
+                <button type="button" onClick={() => onRegenerate(item)} data-regen-edit
+                  className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-semibold text-muted transition-colors hover:bg-raised hover:text-ink">
+                  <Sparkles size={13} aria-hidden />{t("genv3.regenEdit")}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -632,12 +642,18 @@ export function ImageDetails({ items, index, onIndex, onClose, canRegenerate = t
 
       {/* PHONE: the actions, stuck to the bottom, over the home indicator. */}
       <div data-details-bottombar data-no-pull
-        className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-[rgb(var(--surface)/0.96)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+        className="fixed inset-x-0 bottom-0 z-[65] border-t border-line bg-[rgb(var(--surface)/0.96)] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
         {moreOpen && (
           <>
             <button type="button" aria-label={t("common.close")} onClick={() => setMoreOpen(false)} className="fixed inset-0 -z-10 cursor-default" />
             <div role="menu" data-details-more-menu
               className="absolute bottom-full right-2 mb-2 w-56 overflow-hidden rounded-2xl border border-line bg-surface p-1 shadow-xl">
+              {!item.grovshot && canRegenerate && quickRegen && (
+                <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); onRegenerate(item); }} data-more-regen-edit
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-[14px] font-semibold text-ink active:bg-raised">
+                  <Sparkles size={16} aria-hidden /><span className="min-w-0 truncate">{t("genv3.regenEdit")}</span>
+                </button>
+              )}
               <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); onDelete(item); }}
                 className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 text-[14px] font-semibold text-danger active:bg-raised">
                 <Trash2 size={16} aria-hidden />{t("common.delete")}
@@ -653,28 +669,30 @@ export function ImageDetails({ items, index, onIndex, onClose, canRegenerate = t
             </div>
           </>
         )}
-        <div className="flex items-stretch gap-1.5">
+        {/* FOUR EQUAL-HEIGHT CELLS (the retake one a little wider for its
+            price), one line each, never wrapped; three when there is no retake. */}
+        <div data-bar-grid className={cn("mx-auto grid w-full max-w-md items-stretch gap-1",
+          hasRegen ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]" : "grid-cols-3")}>
           <button type="button" onClick={() => onFavorite(item)} aria-pressed={item.favorite} data-bar-favorite
-            className={cn("flex min-h-[48px] min-w-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold active:bg-raised",
+            className={cn("flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold active:bg-raised",
               item.favorite ? "text-accent" : "text-ink")}>
-            <Heart size={18} aria-hidden fill={item.favorite ? "currentColor" : "none"} />{t("genv3.favoriteShort")}
+            <Heart size={18} aria-hidden fill={item.favorite ? "currentColor" : "none"} />
+            <span className="max-w-full truncate whitespace-nowrap">{t("genv3.favoriteShort")}</span>
           </button>
           <button type="button" onClick={downloadOriginal} disabled={toolBusy === "download"} data-bar-download
-            className="flex min-h-[48px] min-w-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-ink active:bg-raised disabled:opacity-60">
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold text-ink active:bg-raised disabled:opacity-60">
             {toolBusy === "download" ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Download size={18} aria-hidden />}
-            {t("genv3.downloadShort")}
+            <span className="max-w-full truncate whitespace-nowrap">{t("genv3.downloadShort")}</span>
           </button>
           {item.grovshot ? (
-            <div className="flex min-w-0 flex-[1.4] items-center justify-center"><ShotRegenButton item={item} compact variant="cta" /></div>
-          ) : canRegenerate ? (
-            <button type="button" onClick={() => onRegenerate(item)} data-bar-regen
-              className="flex min-h-[48px] min-w-[48px] flex-[1.4] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-ink active:bg-raised">
-              <Sparkles size={18} aria-hidden />{t("genv3.regen")}
-            </button>
+            <ShotRegenButton item={item} compact variant="bar" />
+          ) : hasRegen && quickRegen ? (
+            <QuickRegenButton item={item} regen={quickRegen} variant="bar" />
           ) : null}
           <button type="button" onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-haspopup="menu" aria-label={t("genv3.more")} data-bar-more
-            className="flex min-h-[48px] min-w-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold text-ink active:bg-raised">
-            <MoreHorizontal size={18} aria-hidden />{t("genv3.more")}
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-semibold text-ink active:bg-raised">
+            <MoreHorizontal size={18} aria-hidden />
+            <span className="max-w-full truncate whitespace-nowrap">{t("genv3.more")}</span>
           </button>
         </div>
       </div>

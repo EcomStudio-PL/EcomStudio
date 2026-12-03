@@ -178,7 +178,8 @@ const FROZEN: readonly [string, string][] = [
   ["components/layout/customer-bottom-nav.tsx", "ff387b6a2c72923921fcd1c06185605a596f471d42cc8c1b14d2f740ee6c8567"],
   // Re-pinned by Premiera: the „Obrazy” list (the header's own rows),
   // „Pomoc” → /kontakt, GrovNews listed for staff only.
-  ["components/layout/customer-drawer.tsx", "82bd0594fe9a1855cae9726996fa8ed17bc325966e98be47c48c47736e5e5d33"],
+  // 03.12.2026 pre-launch: + the unconditional GrovNews (/blog) tile — reviewed.
+  ["components/layout/customer-drawer.tsx", "175f35b75c27b99fcda212622bb51753079d32423bbb2a55bbac64a12e0bb41d"],
   // Kontakt V2: the dialog gained one line — a link to /kontakt?temat=problem
   // (a bug) or ?temat=inne (anything else); the button and the dialog's own
   // flow are unchanged.
@@ -197,7 +198,7 @@ for (const [file, digest] of FROZEN) check(`${file} unchanged`, sha(readFileSync
   // release before Premiera (e696a69).
   const bar = execFileSync("git", ["show", "e696a69:components/layout/mega-topbar.tsx"], { encoding: "utf8" });
   check("components/layout/mega-topbar.tsx is the reviewed Premiera version",
-    sha(readFileSync("components/layout/mega-topbar.tsx")) === "1ccd1a3a762609c6ee441a0d2f63228ae1c7f7a167073deaa1224c5f81e1a088");
+    sha(readFileSync("components/layout/mega-topbar.tsx")) === "508eab96555c04bd697d794fe15dffcf6f8ced4d55fd84a32ec35b7635d8cea4"); // 03.12.2026: GrovNews always linked (free blog)
   const PLANY_NOTE = "          // A visitor goes to the PUBLIC cennik; /plan sits behind the login.\n";
   // Public Tools V1 (guest doors): login outlined, the long signup promise
   // from xl up. Undone here as well, so the frozen digest still holds.
@@ -1060,7 +1061,8 @@ check("/home has no generation path: no AI route, no provider, no prompt",
 const PAY: readonly [string, string][] = [
   // Re-pinned by the /plany task (top-up gate, tier contract, offer switches).
   // The old pricing board is gone: /plan and /plany share components/plan/pricing-page.tsx.
-  ["lib/server/checkout.ts", "910d7cda06fa604513452fd77154698d595d021ef4d0285fda14370a60a86c20"],
+  // 03.12.2026 pre-launch: GrovNews Premium checkout refused (grovnews_unavailable) — reviewed.
+  ["lib/server/checkout.ts", "b8fc680ba05601e344233b91c4c2bac1642b1e475f855fdab2915bdea9571d76"],
   // + API Reserve Center (0180): the after-sale report hook (was 7e30b173…).
   // + Smart Subscription Management (0181): the plan-change settlement hook
   //   after stripe_settle_v2 (was bdaed165…).

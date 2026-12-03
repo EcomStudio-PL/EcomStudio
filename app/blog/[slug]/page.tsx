@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { articleJsonLd, articleMetadata, jsonLdScript, relatedArticles } from "@/lib/grovnews-blog";
-import { blogChrome, getBlogArticle, getBlogFeed } from "@/lib/server/grovnews-blog";
+import { blogChrome, getBlogArticle, getBlogFeed, getBlogRedirect } from "@/lib/server/grovnews-blog";
 import { BlogArticleView, BlogCta, BlogFrame } from "@/components/grovnews/blog";
 
 /**
@@ -25,7 +25,12 @@ export default async function BlogArticlePage({ params }: Params) {
     // Related cards are optional: the article renders without them.
     getBlogFeed(null, 60).catch(() => []),
   ]);
-  if (!article) notFound();
+  if (!article) {
+    // An old /grovnews/<post> link whose public version has its own slug.
+    const moved = await getBlogRedirect(slug);
+    if (moved) permanentRedirect(`/blog/${moved}`);
+    notFound();
+  }
   const { locale, t, signedIn, showAuth, shell } = chrome;
   const jsonLd = articleJsonLd(article, { home: t("grovnews.blog.home"), blog: t("grovnews.blog.title") });
   return (

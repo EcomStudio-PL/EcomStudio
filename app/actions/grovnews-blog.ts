@@ -201,6 +201,11 @@ export async function setPublicArticleStatusAction(id: string, status: PostStatu
 
 /* ── from a GrovNews post ──────────────────────────────────────────────────── */
 
+/** 0189: a published GrovNews post IS the blog article. No second "public"
+ *  copy and no second AI generation are made from it any more; the public
+ *  versions that already exist stay editable and keep their addresses. */
+const RETIRED_SECOND_GENERATION = true as boolean;
+
 /**
  * "Utwórz wersję publiczną SEO": a DRAFT that takes the post's topic (as a
  * working title), category, tags, sources and language — and NOT its text.
@@ -221,6 +226,8 @@ export async function createPublicFromPostAction(postId: string):
       (await supabase.from(TABLE).select("id").eq("source_grovnews_post_id", postId).maybeSingle()).data?.id ?? null;
     const found = await existing();
     if (found) return { ok: true, id: found, existed: true };
+    // 0189: the published post is the blog article — no second copy.
+    if (RETIRED_SECOND_GENERATION) return { ok: false, error: "invalid" };
     // The address is a neutral placeholder, never the premium headline: it
     // follows the public title in the editor until the article is published.
     for (let n = 1; n <= 5; n++) {
@@ -260,6 +267,8 @@ export async function generatePublicSeoDraftAction(id: string):
   try {
     const { supabase, adminId } = await requireAdmin();
     if (!isUuid(id)) return { ok: false, error: "invalid" };
+    // 0189: no second AI generation from a post — the post is published as is.
+    if (RETIRED_SECOND_GENERATION) return { ok: false, error: "aiUnavailable" };
     if (!store.serverTokenAvailable()) return { ok: false, error: "noServerKey" };
     const { data: article } = await supabase.from(TABLE).select("id, language, source_grovnews_post_id").eq("id", id).maybeSingle();
     if (!article) return { ok: false, error: "invalid" };

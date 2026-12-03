@@ -61,7 +61,9 @@ export default async function CheckoutPage({ searchParams }: {
   // code need the embedded sheet, so without the key they are not offered —
   // rather than shown at one price and charged at another.
   const publishableKey = stripePublishableKey();
-  if (!publishableKey && parsed.kind === "grovnews") redirect("/settings?tab=subscriptions#grovnews");
+  // GrovNews Premium is retired — GrovNews is the free blog now. An old
+  // /checkout?kind=grovnews link lands there; nothing is priced or charged.
+  if (parsed.kind === "grovnews") redirect("/blog");
   const request: CheckoutRequest = !publishableKey && parsed.kind === "subscription"
     ? { kind: "subscription", planId: parsed.planId, period: parsed.period }
     : parsed;
@@ -73,13 +75,8 @@ export default async function CheckoutPage({ searchParams }: {
   // A REFUSAL IS NOT A CHECKOUT. Sending someone to a payment form for
   // something that cannot be sold — a withdrawn pack, a plan whose price has
   // not proved it reached Stripe — and only then telling them, wastes the one
-  // moment they had decided to pay. Back to /plan with the reason (GrovNews:
-  // back to its card in the settings).
-  if (!priced.ok) {
-    redirect(request.kind === "grovnews"
-      ? "/settings?tab=subscriptions#grovnews"
-      : `/plan?checkout=${encodeURIComponent(priced.reason)}`);
-  }
+  // moment they had decided to pay. Back to /plan with the reason.
+  if (!priced.ok) redirect(`/plan?checkout=${encodeURIComponent(priced.reason)}`);
 
   // The customer's OWN launch code, offered on a monthly plan checkout. Read
   // through grovnews_my_state(), which answers for the session user only.

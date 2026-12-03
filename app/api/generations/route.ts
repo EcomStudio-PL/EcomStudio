@@ -54,6 +54,8 @@ export async function GET(request: Request) {
     // through — this reaches a column value.
     assetType: url.searchParams.get("type") === "video" ? "video"
       : url.searchParams.get("type") === "image" ? "image" : null,
+    // The Library's numbered pages (10/25/50/100); ignored for a tool.
+    library: url.searchParams.get("library") === "1",
   });
   return NextResponse.json({ ok: true, ...page }, {
     headers: { "Cache-Control": "no-store" },

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowDownAZ, Check, ChevronDown, Download, Film, Heart, Image as ImageIcon,
+  ArrowDownAZ, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Film, Heart, Image as ImageIcon,
   LayoutGrid, List, Loader2, Lock, Maximize2, Play, SlidersHorizontal, Trash2, Wrench, X,
 } from "lucide-react";
 import { toast } from "@/lib/notify";
@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { createClient } from "@/lib/supabase/client";
 import type { GalleryItem, GalleryPage } from "@/lib/server/gallery";
 import { libraryKey, patchLibrary, readLibrary, writeLibrary } from "@/lib/library-cache";
+import { LIBRARY_PAGE_DEFAULT, LIBRARY_PAGE_SIZES, parseLibraryPageSize, type LibraryPageSize } from "@/lib/gallery-page";
 import { ImageDetails } from "@/components/genv3/image-details";
 import { assetAspect, aspectCss } from "@/lib/asset-ratio";
 import { useRatioGrid } from "@/components/gallery/ratio-grid";
@@ -43,11 +44,15 @@ import { InflightTileView } from "@/components/inflight/inflight-tile";
  *     next to that.
  *   · The first page is rendered on the server into the HTML, so the shelf is
  *     on screen before any JavaScript asks a question.
- *   · Pages after that arrive when the sentinel below the grid comes into
- *     view, 24 at a time.
+ *   · PAGES (03.12.2026): 10 / 25 / 50 / 100 results per page (default 25,
+ *     remembered in this browser), Previous · page number · Next below the
+ *     grid. A page REPLACES the grid; the limit counts results (generations —
+ *     one result's files are never split across pages). Next continues right
+ *     after the last result on screen (keyset `created_at|id`, the server's
+ *     own cursor format), so nothing is duplicated or skipped. A change of
+ *     filter or size goes back to page 1.
  *   · Leaving and coming back paints from `lib/library-cache` — the pages
- *     already fetched, the scroll offset, no spinner — and revalidates the
- *     first page behind it.
+ *     already fetched — and revalidates the page behind it.
  *   · A favourite, a delete or a selection patches the item in place. None of
  *     them refetches the collection.
  *
@@ -78,11 +83,33 @@ function mergeHead(fresh: GalleryItem[], old: GalleryItem[]): GalleryItem[] {
   return [...fresh, ...old.filter((i) => !head.has(i.assetId))];
 }
 
-/** What one page costs. Enough to fill a 2560px monitor's first screen. */
-const PAGE = 24;
+/** The one view the server renders into the HTML: photos, newest first,
+ *  page one at the default size. */
+const SERVER_KEY = libraryKey({ type: "image", fav: false, order: "desc", size: LIBRARY_PAGE_DEFAULT, page: 0 });
 
-/** The one shelf the server renders into the HTML: photos, newest first. */
-const SERVER_KEY = libraryKey({ type: "image", fav: false, order: "desc" });
+/** The customer's page size, remembered on this device (a convenience only). */
+const SIZE_STORE = "gb.library.pageSize";
+
+/** The keyset cursor right after `item` — the same `${created_at}|${id}` the
+ *  server hands out, built from what is ON SCREEN, so a page that gained a new
+ *  result at its head or lost one to a deletion continues exactly after its
+ *  last visible result: nothing skipped, nothing shown twice. */
+const cursorAfter = (item: GalleryItem) => `${item.createdAt}|${item.generationId}`;
+
+/** At most `n` generations (the unit a page counts), in order — a generation's
+ *  images are never split across two pages. */
+function capGenerations(items: GalleryItem[], n: number): { items: GalleryItem[]; cut: boolean } {
+  const gens = new Set<string>();
+  const out: GalleryItem[] = [];
+  for (const i of items) {
+    if (!gens.has(i.generationId)) {
+      if (gens.size >= n) return { items: out, cut: true };
+      gens.add(i.generationId);
+    }
+    out.push(i);
+  }
+  return { items: out, cut: false };
+}
 
 export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId = null, openGenerationId = null, favoriteCount = null }: {
   first: GalleryPage;
@@ -106,153 +133,138 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [items, setItems] = useState<GalleryItem[]>(first.items);
+  /** Non-null while there is a page after this one (the server's own answer). */
   const [cursor, setCursor] = useState<string | null>(first.nextCursor);
   const [loading, setLoading] = useState(false);
   const [booted, setBooted] = useState(false);
+
+  /**
+   * NUMBERED PAGES (pre-launch). The customer picks 10 / 25 / 50 / 100 results
+   * per page and moves with Previous / Next; one page is exactly one request
+   * of that size — nothing is appended underneath, and the whole library is
+   * never loaded. A change of shelf, filter, order or size starts at page 1.
+   */
+  const [pageSize, setPageSize] = useState<LibraryPageSize>(LIBRARY_PAGE_DEFAULT);
+  const [page, setPage] = useState(0);
+  /** Where each visited page starts (its cursor), per list. starts[0] = null. */
+  const starts = useRef<Map<string, (string | null)[]>>(new Map());
+  const topRef = useRef<HTMLDivElement>(null);
 
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<GalleryItem | null>(null);
 
-  const sentinel = useRef<HTMLDivElement>(null);
   const seenKey = useRef<string>("");
   /** Assets this session has already asked to have a derivative made for. */
   const tried = useRef<Set<string>>(new Set());
   /** True while a backfill run is in flight, so a re-render cannot start a second. */
   const backfilling = useRef(false);
+  /** Bumped to refetch the current page in place (after a deletion). */
+  const [reload, setReload] = useState(0);
 
-  const key = libraryKey({ type: shelf, fav: favOnly, order });
+  const listKey = libraryKey({ type: shelf, fav: favOnly, order, size: pageSize });
+  const key = libraryKey({ type: shelf, fav: favOnly, order, size: pageSize, page });
   const fmt = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
 
+  // The remembered size, read after mount (the server rendered the default).
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem(SIZE_STORE);
+      if (v) setPageSize(parseLibraryPageSize(v));
+    } catch { /* storage blocked: the default stands */ }
+  }, []);
+
+  // Any change of list (shelf, favourites, order, size) starts at page 1.
+  const firstList = useRef(true);
+  useEffect(() => {
+    if (firstList.current) { firstList.current = false; return; }
+    setPage(0);
+    setPicked(new Set());
+  }, [listKey]);
+
+  const startOf = useCallback((k: string, n: number): string | null => starts.current.get(k)?.[n] ?? null, []);
+
   const url = useCallback((from: string | null) => {
-    const p = new URLSearchParams({ limit: String(PAGE), type: shelf, order });
+    const p = new URLSearchParams({ limit: String(pageSize), type: shelf, order, library: "1" });
     if (favOnly) p.set("fav", "1");
     if (from) p.set("cursor", from);
     return `/api/generations?${p}`;
-  }, [shelf, favOnly, order]);
+  }, [shelf, favOnly, order, pageSize]);
 
   /**
-   * SWITCHING SHELVES, and coming back to one.
-   *
-   * Three cases, and only one of them touches the network:
-   *   · the default photo shelf — the server already rendered it, so its
-   *     fresh page one is merged over the session's cache and nothing is
-   *     fetched at all;
-   *   · a shelf the session has seen — painted from cache immediately, then
-   *     revalidated underneath and merged, so the grid never goes blank;
-   *   · a shelf never seen — one fetch, with skeletons while it runs.
-   *
-   * In none of them does the customer watch an empty grid that used to have
-   * their work in it.
+   * SHOWING ONE PAGE. The server-rendered page one is used as it is; a page
+   * the session has seen is painted from cache at once and revalidated
+   * underneath (never a blank grid); a new page is one request with skeletons.
+   * A page REPLACES what was on screen — it is a page, not a longer list.
    */
   useEffect(() => {
-    if (seenKey.current === key) return;
-    seenKey.current = key;
+    const fetchKey = `${key}#${reload}`;
+    if (seenKey.current === fetchKey) return;
+    const firstBoot = seenKey.current === "";
+    seenKey.current = fetchKey;
 
-    const cached = readLibrary(key);
-    const restore = (y: number) => {
-      if (y) requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "auto" }));
-    };
-
-    /**
-     * THE SERVER RENDER *IS* A FRESH PAGE ONE.
-     *
-     * /library is a dynamic route, so arriving here — by link, by Back, by
-     * anything — has already cost one `listGalleryItems` and one signing
-     * round trip, and `first` is the result. Fetching page one again from the
-     * client would be the same twenty-four rows a second time, for nothing.
-     * So the default shelf revalidates from the props it was handed.
-     */
-    if (key === SERVER_KEY) {
-      // Merge, never replace: a session that paged to item 120 keeps its
-      // tail (and its cursor, and its scroll position) while the head is
-      // refreshed with freshly signed URLs and anything generated since.
-      const merged = cached ? mergeHead(first.items, cached.items) : first.items;
-      const nextCursor = cached ? cached.cursor : first.nextCursor;
-      const y = cached?.scrollY ?? 0;
-      setItems(merged);
-      setCursor(nextCursor);
-      writeLibrary(key, { items: merged, cursor: nextCursor, scrollY: y });
-      restore(y);
+    if (firstBoot && key === SERVER_KEY) {
+      writeLibrary(key, { items: first.items, cursor: first.nextCursor, scrollY: 0 });
+      setItems(first.items);
+      setCursor(first.nextCursor);
       setBooted(true);
       return;
     }
 
+    const cached = reload === 0 ? readLibrary(key) : null;
     if (cached) {
       setItems(cached.items);
       setCursor(cached.cursor);
-      restore(cached.scrollY);
       setBooted(true);
-    } else {
+    } else if (reload === 0) {
       setItems([]);
       setCursor(null);
-      setLoading(true);
     }
+    setLoading(true);
 
-    // Stale-while-revalidate for every other shelf: what the session already
-    // has is on screen while this runs, and the result is merged into its
-    // head the same way, so paging work survives the refresh.
     let cancelled = false;
     void (async () => {
       try {
-        const res = await fetch(url(null), { cache: "no-store" });
+        const res = await fetch(url(startOf(listKey, page)), { cache: "no-store" });
         const json = await res.json() as { ok: boolean; items?: GalleryItem[]; nextCursor?: string | null };
         if (cancelled || !json.ok || !json.items) return;
-        setItems((prev) => {
-          const merged = prev.length > 0 ? mergeHead(json.items!, prev) : json.items!;
-          writeLibrary(key, {
-            items: merged,
-            cursor: prev.length > 0 ? (readLibrary(key)?.cursor ?? json.nextCursor ?? null) : json.nextCursor ?? null,
-            scrollY: window.scrollY,
-          });
-          return merged;
-        });
-        if (!cached) setCursor(json.nextCursor ?? null);
-      } catch { /* the cached view stays on screen */ }
+        setItems(json.items);
+        setCursor(json.nextCursor ?? null);
+        writeLibrary(key, { items: json.items, cursor: json.nextCursor ?? null, scrollY: 0 });
+      } catch { /* the cached page stays on screen */ }
       finally { if (!cancelled) { setLoading(false); setBooted(true); } }
     })();
     return () => { cancelled = true; };
-  }, [key, url, first]);
+  }, [key, listKey, page, reload, url, first, startOf]);
 
-  /** The next page, when the end of the list comes into view. */
-  const loadMore = useCallback(async () => {
-    if (!cursor || loading) return;
-    setLoading(true);
-    try {
-      const res = await fetch(url(cursor), { cache: "no-store" });
-      const json = await res.json() as { ok: boolean; items?: GalleryItem[]; nextCursor?: string | null };
-      if (json.ok && json.items) {
-        setItems((prev) => {
-          const seen = new Set(prev.map((i) => i.assetId));
-          const next = [...prev, ...json.items!.filter((i) => !seen.has(i.assetId))];
-          writeLibrary(key, { items: next, cursor: json.nextCursor ?? null, scrollY: window.scrollY });
-          return next;
-        });
-        setCursor(json.nextCursor ?? null);
-      }
-    } catch { /* the sentinel will try again on the next intersection */ }
-    finally { setLoading(false); }
-  }, [cursor, loading, url, key]);
+  const goTo = useCallback((n: number) => {
+    if (n < 0 || loading) return;
+    if (n > page) {
+      // Next: continue right after the last result ON SCREEN.
+      const last = items[items.length - 1];
+      if (!last || !cursor) return;
+      const list = [...(starts.current.get(listKey) ?? [null])];
+      list[n] = cursorAfter(last);
+      list.length = n + 1;
+      starts.current.set(listKey, list);
+      // A later page's cached copy may start elsewhere now — fetch it fresh.
+      writeLibrary(libraryKey({ type: shelf, fav: favOnly, order, size: pageSize, page: n }), { items: [], cursor: null, scrollY: 0, stamp: 0 });
+    }
+    setPicked(new Set());
+    setPage(n);
+    requestAnimationFrame(() => topRef.current?.scrollIntoView({ block: "start", behavior: "auto" }));
+  }, [loading, page, items, cursor, listKey, shelf, favOnly, order, pageSize]);
 
-  useEffect(() => {
-    const node = sentinel.current;
-    if (!node || !cursor) return;
-    // 600px of lead time: the next page is usually there before the customer
-    // reaches the bottom, which is the difference between "infinite" and
-    // "loads when I stop".
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) void loadMore();
-    }, { rootMargin: "600px 0px" });
-    io.observe(node);
-    return () => io.disconnect();
-  }, [cursor, loadMore]);
+  // What `settle` (a stable callback) needs to know about the current view.
+  const pageRef = useRef(page); pageRef.current = page;
+  const sizeRef = useRef(pageSize); sizeRef.current = pageSize;
+  const orderRef = useRef(order); orderRef.current = order;
 
-  /** Remember where they were, so coming back is coming back. */
-  useEffect(() => {
-    const save = () => writeLibrary(key, { items, cursor, scrollY: window.scrollY });
-    window.addEventListener("pagehide", save);
-    return () => { save(); window.removeEventListener("pagehide", save); };
-  }, [key, items, cursor]);
+  const chooseSize = useCallback((v: string) => {
+    const size = parseLibraryPageSize(v);
+    setPageSize(size);
+    try { window.localStorage.setItem(SIZE_STORE, String(size)); } catch { /* not remembered */ }
+  }, []);
 
   /**
    * THE DERIVATIVE BACKFILL, for what is actually on screen.
@@ -399,6 +411,8 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
       setItems(apply);
       patchLibrary(apply);
       setPicked(new Set());
+      // The page refills from its own start (the next results move up).
+      setReload((r) => r + 1);
       toast.success(t("library.deleted", { n: done.length }));
       if (done.length < gens.length) toast.error(t("common.error"));
     } catch { toast.error(t("common.error")); }
@@ -502,6 +516,7 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
 
   const tile = DENSITY[density];
   const empty = booted && !loading && items.length === 0;
+  const generationCount = useMemo(() => new Set(items.map((i) => i.generationId)).size, [items]);
 
   // GENERACJE W TOKU V2: every tool's in-progress tiles, on the photo shelf.
   // The same tiles the tools show, with the same status and clock; they lead
@@ -512,7 +527,14 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
   const settle = useCallback((id: string) => {
     const done = takeSettled(id);
     if (!done || done.items.length === 0) return;
-    setItems((prev) => mergeHead(done.items, prev));
+    // A finished result belongs at the head of page 1 (newest first, all
+    // results). The page keeps its size: what it pushes out is on page 2.
+    if (pageRef.current !== 0 || favOnlyRef.current || orderRef.current !== "desc") return;
+    setItems((prev) => {
+      const { items: capped, cut } = capGenerations(mergeHead(done.items, prev), sizeRef.current);
+      if (cut) setCursor((c) => c ?? "more");
+      return capped;
+    });
   }, []);
 
   // THE GALLERY'S ROW HEIGHT. The density slider used to be a column WIDTH;
@@ -526,7 +548,7 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
   const pendingAspect = items.length > 0 ? assetAspect(items[items.length - 1]) : 1;
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" ref={topRef}>
       {/* THE BAR. Left: what you are looking at and how. Right: what you have
           picked and how it is ordered. On a phone the same two halves stack
           into one scroll-free row of compact controls. */}
@@ -616,6 +638,27 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
             <span className="text-[12px] font-semibold tabular-nums" data-favorites-count>{favCount}</span>
           )}
         </button>
+
+        {/* PAGE SIZE — "25 / str." in the bar from sm up; a phone gets the
+            same choice as a compact number-only select, so the bar keeps one row. */}
+        {(["desktop", "phone"] as const).map((v) => (
+          <label key={v} data-library-page-size={v}
+            className={cn("relative h-9 items-center", v === "desktop" ? "hidden sm:flex" : "flex sm:hidden")}>
+            <span className="sr-only">{t("library.perPage")}</span>
+            <select
+              value={pageSize}
+              onChange={(e) => chooseSize(e.target.value)}
+              aria-label={t("library.perPage")}
+              className={cn("h-9 appearance-none rounded-xl border border-line bg-sunken/60 text-[12.5px] font-semibold tabular-nums text-ink outline-none transition-colors hover:border-[rgb(var(--accent)/0.35)]",
+                v === "desktop" ? "pl-3 pr-8" : "pl-2.5 pr-6")}
+            >
+              {LIBRARY_PAGE_SIZES.map((n) => (
+                <option key={n} value={n}>{v === "desktop" ? t("library.perPageOption", { n }) : n}</option>
+              ))}
+            </select>
+            <ChevronDown size={13} aria-hidden className={cn("pointer-events-none absolute text-faint", v === "desktop" ? "right-2.5" : "right-1.5")} />
+          </label>
+        ))}
 
         <label className="relative hidden h-9 items-center sm:flex">
           <span className="sr-only">{t("library.sort")}</span>
@@ -718,16 +761,26 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
         </ul>
       )}
 
-      {/* The end of the list, and the trigger for the next page. */}
-      <div ref={sentinel} className="h-px w-full" aria-hidden />
-      {cursor ? (
-        <div className="mt-4 flex justify-center">
-          <button type="button" onClick={() => void loadMore()} disabled={loading}
-            className="plate inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[13px] font-semibold text-muted transition-colors hover:text-ink">
-            {loading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : null}
-            {loading ? t("library.loading") : t("library.loadMore")}
+      {/* PAGINATION — Previous · page number · Next, and the range on screen. */}
+      {(page > 0 || cursor) && items.length > 0 ? (
+        <nav aria-label={t("library.pagination")} data-library-pagination
+          className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <button type="button" onClick={() => goTo(page - 1)} disabled={page === 0 || loading}
+            className="plate inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-muted transition-colors hover:text-ink disabled:opacity-40">
+            <ChevronLeft size={15} aria-hidden />{t("library.prevPage")}
           </button>
-        </div>
+          <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-xl border border-line px-3 text-[13px] font-semibold tabular-nums text-ink"
+            aria-current="page" data-library-page={page + 1}>
+            {loading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : page + 1}
+          </span>
+          <button type="button" onClick={() => goTo(page + 1)} disabled={!cursor || loading}
+            className="plate inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-muted transition-colors hover:text-ink disabled:opacity-40">
+            {t("library.nextPage")}<ChevronRight size={15} aria-hidden />
+          </button>
+          <span className="w-full text-center text-[12px] text-faint tabular-nums sm:w-auto">
+            {t("library.pageRange", { from: page * pageSize + 1, to: page * pageSize + generationCount })}
+          </span>
+        </nav>
       ) : items.length > 0 ? (
         <p className="mt-5 text-center text-[12px] text-faint">{t("library.endOfList")}</p>
       ) : null}

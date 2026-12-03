@@ -1479,9 +1479,12 @@ const recOf = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<st
       date: RUN_DATE, title: "GrovNews — 25.09.2026", intro: "", article_post_id: POST_ID, daily: record,
       posts: [{ id: POST_ID, slug: SLUG, title: "GrovNews — 25.09.2026", excerpt: "Lead", content: "Treść", email_summary: null, blurb: null }],
     };
+    // 03.12.2026 (free blog, pre-launch): PUBLIC_BLOG_NEEDS_APPROVAL — the
+    // daily run never publishes or mails by itself, AUTOMATIC included; an
+    // admin approves first. Every case is therefore "nothing sent".
     const cases = [
-      { name: "AUTOMATIC + PUBLISHED + e-mail on", mode: "AUTOMATIC" as const, email: true, status: "PUBLISHED", send: true, outcome: "published_queued" },
-      { name: "AUTOMATIC + PUBLISHED + e-mail off", mode: "AUTOMATIC" as const, email: false, status: "PUBLISHED", send: false, outcome: "published_email_off" },
+      { name: "AUTOMATIC + PUBLISHED + e-mail on (approval required: no send)", mode: "AUTOMATIC" as const, email: true, status: "PUBLISHED", send: false, outcome: undefined },
+      { name: "AUTOMATIC + PUBLISHED + e-mail off", mode: "AUTOMATIC" as const, email: false, status: "PUBLISHED", send: false, outcome: undefined },
       { name: "AUTOMATIC + a DRAFT edition (the article waits)", mode: "AUTOMATIC" as const, email: true, status: "DRAFT", send: false, outcome: undefined },
       { name: "REVIEW + a PUBLISHED edition", mode: "REVIEW" as const, email: true, status: "PUBLISHED", send: false, outcome: undefined },
     ];
@@ -1493,10 +1496,10 @@ const recOf = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<st
       const sent = db.of("grovnews_edition_send").length === 1;
       if (sent) sendArgs = db.of("grovnews_edition_send")[0].args;
       const ok = r.status === "done" && sent === c.send && (c.send || db.of("grovnews_edition_mail_source").length === 0)
-        && statsOf(r).outcome === c.outcome && db.of("grovnews_build_edition")[0]?.args.p_published_only === (c.mode === "AUTOMATIC");
+        && statsOf(r).outcome === c.outcome && db.of("grovnews_build_edition")[0]?.args.p_published_only === false;
       results.push(`${c.name}: ${ok ? "ok" : `WRONG (sent=${sent}, outcome=${String(statsOf(r).outcome)})`}`);
     }
-    check("D7 runDaily reaches SEND only when AUTOMATIC && the edition is PUBLISHED && e-mail is enabled",
+    check("D7 runDaily never reaches SEND by itself (admin approval first), whatever the mode",
       results.every((x) => x.endsWith(": ok")), results.join(" | "));
 
     // A run that died after the article was written but before it recorded
@@ -1511,18 +1514,16 @@ const recOf = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<st
     });
     const { result: runR, asked: askedR } = await withModel((u) => answerFor(u), () => runDaily(dbR.db, "CRON", 240_000));
     const artR = recOf(statsOf(runR).article);
-    check("D-RESUME resumed at DRAFT after the article was written: nothing new is written, no model call, the same article goes on to ONE send",
+    check("D-RESUME resumed at DRAFT after the article was written: nothing new is written, no model call, and nothing is sent without approval",
       runR.status === "done" && artR.id === POST_ID && artR.created === false && artR.topics === 1 && askedR.length === 0
       && dbR.of("grovnews_daily_article").every((c) => Array.isArray(c.args.p_item_ids) && c.args.p_item_ids.length === 0)
-      && dbR.of("grovnews_edition_send").length === 1 && statsOf(runR).outcome === "published_queued",
+      && dbR.of("grovnews_edition_send").length === 0 && statsOf(runR).outcome !== "published_queued", // 03.12.2026: approval first — no send
       JSON.stringify({ runR, calls: dbR.calls.map((c) => c.fn) }));
     const body = String(sendArgs.p_body ?? "");
     // 0128 (grovnews6 M9): one "Czytaj więcej" anchor per topic + the article.
-    check("D7 …and what it hands the send door is the day's mail: \"GrovNews — DD.MM.YYYY\", links only to the article (+ #t1 for its one topic), utm-tagged links",
-      sendArgs.p_edition_id === ED_ID && sendArgs.p_subject === "GrovNews — 25.09.2026" && hrefsOf(body).join() === `${postUrl(SLUG)}#t1,${postUrl(SLUG)}`
-      && Array.isArray(sendArgs.p_links) && (sendArgs.p_links as string[]).length === 2 && (sendArgs.p_links as string[]).every((l) => l.startsWith(`${postUrl(SLUG)}?`) && l.includes("utm_campaign=grovnews-2026-09-25")),
-      JSON.stringify({ subject: sendArgs.p_subject, links: sendArgs.p_links, hrefs: hrefsOf(body) }));
-
+    // 03.12.2026: the run sends nothing, so nothing is handed to the send door
+    // (the mail's format stays covered where an admin sends it — grovnews6 M9).
+    check("D7 …and the send door receives nothing from the run", Object.keys(sendArgs).length === 0);
     // D8/D9 — the database's half.
     const M125 = sqlCode(read("supabase/migrations/0125_grovnews_sources_daily.sql"));
     const send = fnBody(M125, "grovnews_edition_send");
@@ -1679,8 +1680,8 @@ const recOf = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<st
     check("ai.ts still has exactly 3 *_SYSTEM prompts; the daily prompt lives in daily.ts",
       systems.length === 3 && !systems.includes("DAILY_SYSTEM") && /const DAILY_SYSTEM = `/.test(daily), systems.join());
     const pipe = code(read("lib/server/grovnews/pipeline.ts"));
-    check("the daily run asks to publish only in AUTOMATIC mode, and the database decides (grovnews2 D)",
-      /const automatic = ctx\.settings\.mode === "AUTOMATIC";/.test(pipe)
+    check("the daily run asks to publish only in AUTOMATIC mode AND never while approval is required (03.12.2026), the database decides (grovnews2 D)",
+      /const automatic = ctx\.settings\.mode === "AUTOMATIC" && !PUBLIC_BLOG_NEEDS_APPROVAL;/.test(pipe) && /export const PUBLIC_BLOG_NEEDS_APPROVAL = true;/.test(pipe)
       && /draftDaily\(db, ctx\.settings, await getEngine\(\), date, \{ publish: automatic, sourcesFailed \}\)/.test(pipe));
   }
 

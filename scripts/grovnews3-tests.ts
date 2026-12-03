@@ -403,8 +403,10 @@ async function main() {
       stripe_price_id: "price_gn_1", stripe_price_cents: 3900, sync_status: "synced" };
     const on = fakeDb({ grovnews_billing_state: () => ({ data: billing, error: null }), grovnews_subscription_for: () => ({ data: null, error: null }) });
     const q = await quoteCheckout(on.client, { id: "ws-1" }, { kind: "grovnews" });
-    check("G14 the GrovNews quote is the admin-set, Stripe-confirmed price; no credits",
-      q.ok && q.quote.kind === "grovnews" && q.quote.amountCents === 3900 && q.quote.credits === 0 && q.quote.period === "monthly");
+    // 03.12.2026: GrovNews Premium is retired (GrovNews = the free blog). Even
+    // with sales on and a Stripe-confirmed price, nothing is quoted any more.
+    check("G14 RETIRED: sales on + a confirmed Price still quote nothing (grovnews_unavailable)",
+      !q.ok && q.reason === "grovnews_unavailable");
     const off = fakeDb({ grovnews_billing_state: () => ({ data: { ...billing, sales_enabled: false }, error: null }) });
     const q2 = await quoteCheckout(off.client, { id: "ws-1" }, { kind: "grovnews" });
     const drift = fakeDb({ grovnews_billing_state: () => ({ data: { ...billing, stripe_price_cents: 3800 }, error: null }) });
@@ -414,7 +416,7 @@ async function main() {
     const q4 = await quoteCheckout(live.client, { id: "ws-1" }, { kind: "grovnews" });
     check("G14b sales OFF, a drifted Price, or a live subscription → no sale",
       !q2.ok && q2.reason === "grovnews_unavailable" && !q3.ok && q3.reason === "grovnews_unavailable"
-      && !q4.ok && q4.reason === "already_subscribed");
+      && !q4.ok && q4.reason === "grovnews_unavailable");
   }
 
   /* ══ L ══════════════════════════════════════════════════════════════════ */
@@ -452,11 +454,13 @@ async function main() {
       && wb.indexOf('rpc("claim_welcome_bonus"') < wb.indexOf("launchAfterSurvey(supabase)"));
     check("L5b the existing credit bonus call is unchanged (same RPC, same single argument)",
       /supabase\.rpc\("claim_welcome_bonus", \{\s*p_answers: checked\.clean,\s*\}\)/.test(wb));
+    // 03.12.2026: GrovNews is the free public blog — no page reads GrovNews
+    // access any more, so the launch claim (a GrovNews entitlement) is not
+    // triggered from a page either. The claim RPC and its rules stay (L7–L8).
     for (const f of ["app/(app)/grovnews/page.tsx", "app/(app)/grovnews/[slug]/page.tsx", "app/(app)/settings/page.tsx"]) {
       const src = code(read(f));
-      check(`L6 ${f}: a due launch claim lands before access is read`,
-        src.includes("await ensureLaunchBonus(supabase)") && src.indexOf("await ensureLaunchBonus(supabase)") < Math.max(
-          src.indexOf("hasActiveGrovNewsAccess(supabase)"), src.indexOf('rpc("grovnews_my_state")')));
+      check(`L6 ${f}: reads no GrovNews access (nothing to claim before)`,
+        !src.includes("hasActiveGrovNewsAccess(") && !src.includes('rpc("grovnews_my_state")'));
     }
     const mig = read("supabase/migrations/0123_grovnews_monetization.sql");
     check("L7 eligibility is decided in the database from auth.users.created_at + the completed survey + an ACTIVE campaign",

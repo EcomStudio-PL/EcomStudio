@@ -16,6 +16,7 @@ import type { GalleryItem, GallerySessionType, GenModel } from "@/components/gen
 import { ImageDetails } from "@/components/genv3/image-details";
 import { saveBlob, saveImageFrom, stamp } from "@/lib/save-image";
 import { RegenerateModal } from "@/components/genv3/regenerate";
+import { QuickRegenButton, type QuickRegen } from "@/components/genv3/quick-regen";
 import { ShotProcessLink, ShotRegenButton } from "@/components/genv3/grovshot-regen";
 import type { GalleryToolId } from "@/lib/gallery-tools";
 import { usePathname } from "next/navigation";
@@ -150,6 +151,15 @@ export function GenerationGallery({
   const [loading, setLoading] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [regenItem, setRegenItem] = useState<GalleryItem | null>(null);
+  /** The plain two-step retake: the server's price comes with `models`; an
+   *  accepted retake lowers the shown balance and arrives as a new tile. */
+  const quickRegen = useMemo<QuickRegen>(() => ({
+    models, balance,
+    onDone: async (credits: number) => {
+      onBalance((b) => Math.max(0, b - credits));
+      await onAbsorb(1);
+    },
+  }), [models, balance, onBalance, onAbsorb]);
   // ── Multi-select ───────────────────────────────────────────────────────
   // A MODE, as in the Library: enter it from the toolbar or by ticking any
   // card, tap cards to toggle, leave with Anuluj or Escape. Keyed by asset
@@ -939,6 +949,7 @@ export function GenerationGallery({
               style={grid.itemStyle(assetAspect(item))}
               compact={density <= 1}
               canRegenerate={models.length > 0}
+              quickRegen={quickRegen}
               shotAdmin={Boolean(shotAdmin)}
               selecting={selecting}
               picked={picked.has(item.assetId)}
@@ -1020,6 +1031,7 @@ export function GenerationGallery({
           onIndex={(i) => merged[i] && setDetailsId(merged[i].assetId)}
           onClose={() => setDetailsId(null)}
           canRegenerate={models.length > 0}
+          quickRegen={quickRegen}
           onRegenerate={(item) => { setDetailsId(null); setRegenItem(item); }}
           onFavorite={toggleFavorite}
           onDelete={remove}
@@ -1059,9 +1071,11 @@ function RowTrialDays({ item }: { item: GalleryItem }) {
 /* ── One image card ───────────────────────────────────────────────────── */
 
 function GalleryCard({
-  item, compact, canRegenerate, shotAdmin, selecting, picked, style, onPick, onOpen, onRegenerate, onDownload, onFavorite, onDelete, onUnlock,
+  item, compact, canRegenerate, quickRegen, shotAdmin, selecting, picked, style, onPick, onOpen, onRegenerate, onDownload, onFavorite, onDelete, onUnlock,
 }: {
   item: GalleryItem;
+  /** The plain two-step retake pill (same steps as GrovShot's). */
+  quickRegen: QuickRegen;
   /** Admins: the GrovBase Shot process view from a lifestyle tile. */
   shotAdmin: boolean;
   /** The grid's row span and gutter for this card. */
@@ -1140,6 +1154,8 @@ function GalleryCard({
       {/* GrovBase Shot: a paid retake of THIS shot as a new image (hover on a
           desktop, always visible on touch), and the admins' process view. */}
       {!selecting && item.grovshot && <ShotRegenButton item={item} compact={compact} />}
+      {/* Any other retake-able image: the same two-step pill, the model's own price. */}
+      {!selecting && !item.grovshot && canRegenerate && <QuickRegenButton item={item} regen={quickRegen} variant="tile" />}
       {!selecting && item.grovshot && shotAdmin && <ShotProcessLink item={item} />}
       {/* THE ACTION RAIL — a vertical glass column at the top-right instead
           of a kebab that hid every action behind a second click. `card-rail`
@@ -1159,7 +1175,9 @@ function GalleryCard({
               Nothing is lost: everything lives in the image view a click
               away. No "open" button anywhere — the image is the way in. */}
           {[
-            ...(canRegenerate && !item.grovshot ? [{ key: "regen", icon: RefreshCw, label: t("genv3.regen"), onClick: onRegenerate }] : []),
+            // The plain retake is the pill below; the rail's pen opens the
+            // CORRECTION editor (description / marks), on purpose only.
+            ...(canRegenerate && !item.grovshot ? [{ key: "regen", icon: Sparkles, label: t("genv3.regenEdit"), onClick: onRegenerate }] : []),
             // The like is no longer in the rail: it has its own heart in the
             // corner above (always shown once liked).
             { key: "dl", icon: Download, label: t("common.download"), onClick: onDownload },

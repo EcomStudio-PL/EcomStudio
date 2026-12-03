@@ -14,11 +14,6 @@ import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { LIVE_PLAN_STATUSES, parseSettingsTab, planSummary } from "@/components/settings/tabs";
 import { readDeviceHash } from "@/lib/server/login-security";
 import { formatWarsaw } from "@/lib/server/event-context";
-import { getAvailabilityMap } from "@/lib/server/feature-availability";
-import { ensureLaunchBonus } from "@/lib/server/grovnews-billing";
-import { defaultStateFor } from "@/lib/features";
-import { parseGrovNewsState } from "@/lib/grovnews-billing";
-import { GrovNewsBillingCard } from "@/components/grovnews/billing-card";
 
 /**
  * USTAWIENIA KONTA — one page, four tabs: Profil, Konto i bezpieczeństwo,
@@ -58,11 +53,8 @@ export default async function SettingsPage({ searchParams }: {
     .eq("user_id", user.id)
     .is("revoked_at", null)
     .order("last_seen_at", { ascending: false });
-  // GROVNEWS — shown while the module is live, or whenever there is a paid
-  // subscription to manage. A due launch claim lands first (no-op after that).
-  await ensureLaunchBonus(supabase);
-  const [{ data: gnRaw }, availability, { data: planRow }, { data: freePlan }] = await Promise.all([
-    supabase.rpc("grovnews_my_state"), getAvailabilityMap(supabase),
+  // GrovNews is a free public blog (03.12.2026): no subscription card here.
+  const [{ data: planRow }, { data: freePlan }] = await Promise.all([
     // PLAN GROVBASE — the workspace's live subscription, if any. Newest first,
     // so a replaced row can never outrank the one Stripe bills today.
     workspace
@@ -73,9 +65,6 @@ export default async function SettingsPage({ searchParams }: {
       : Promise.resolve({ data: null }),
     supabase.from("subscription_plans").select("name").eq("slug", "free").maybeSingle(),
   ]);
-  const grovnews = parseGrovNewsState(gnRaw);
-  const grovnewsLive = (availability.grovnews ?? defaultStateFor("grovnews")).status === "ACTIVE";
-  const showGrovNews = grovnews !== null && (grovnewsLive || grovnews.paid !== null);
   const plan = planSummary(planRow, freePlan?.name ?? null);
 
   const devices: TrustedDeviceView[] = (deviceRows ?? []).map((d) => ({
@@ -130,14 +119,6 @@ export default async function SettingsPage({ searchParams }: {
           <PlanCard plan={plan} t={t} locale={locale} />
         </div>
       </Card>
-      {showGrovNews && grovnews && (
-        <Card id="grovnews" className="scroll-mt-24">
-          <CardHeader title="GrovNews" sub={t("grovnews.billing.sub")} />
-          <div className="p-6">
-            <GrovNewsBillingCard state={grovnews} onSale={grovnewsLive} />
-          </div>
-        </Card>
-      )}
       {workspace && (
         <Card>
           <CardHeader title={t("company.title")} sub={t("company.sub")} />

@@ -42,7 +42,7 @@ const MAX_AGE_MS = 45 * 60 * 1000;
 const store = new Map<string, LibrarySnapshot>();
 
 /** The identity of a view: two different filters are two different shelves. */
-export function libraryKey(parts: Record<string, string | boolean | null | undefined>): string {
+export function libraryKey(parts: Record<string, string | number | boolean | null | undefined>): string {
   return Object.entries(parts)
     .filter(([, v]) => v !== null && v !== undefined && v !== false && v !== "")
     .map(([k, v]) => `${k}=${v === true ? "1" : v}`)

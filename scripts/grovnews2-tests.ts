@@ -738,8 +738,11 @@ const NEW_TABLES = ["grovnews_settings", "grovnews_sources", "grovnews_research_
     // (draftDaily) instead of one post per item (draftQueue, still used by the
     // admin's per-item draft above). The rule pinned here is unchanged: it
     // asks to publish only in AUTOMATIC mode, and the database decides.
-    check("the daily run asks to publish only in AUTOMATIC mode (and the DB decides anyway)",
-      /const automatic = ctx\.settings\.mode === "AUTOMATIC";/.test(pipe)
+    // 03.12.2026: …and never while the public blog needs an admin's approval
+    // (GrovNews posts are the public blog — PUBLIC_BLOG_NEEDS_APPROVAL).
+    check("the daily run asks to publish only in AUTOMATIC mode, never while the public blog needs approval (and the DB decides anyway)",
+      /const automatic = ctx\.settings\.mode === "AUTOMATIC" && !PUBLIC_BLOG_NEEDS_APPROVAL;/.test(pipe)
+      && /export const PUBLIC_BLOG_NEEDS_APPROVAL = true;/.test(pipe)
       && /draftDaily\(db, ctx\.settings, await getEngine\(\), date, \{ publish: automatic, sourcesFailed \}\)/.test(pipe));
   }
 

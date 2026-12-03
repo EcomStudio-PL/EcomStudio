@@ -193,6 +193,12 @@ const nextConfig = {
       // its query string, before the middleware — so a bookmark, a link in an
       // e-mail or a search result lands on the same tool.
       { source: "/retusz", destination: "/narzedzia/packshot", statusCode: 301 },
+      // GROVNEWS IS THE FREE PUBLIC BLOG (03.12.2026): the old members-only
+      // feed and its articles answer 308 at /blog, before the middleware's
+      // sign-in gate. An article keeps its slug; a post whose public version
+      // has its own address is forwarded once more by /blog/[slug].
+      { source: "/grovnews", destination: "/blog", permanent: true },
+      { source: "/grovnews/:slug", destination: "/blog/:slug", permanent: true },
     ];
   },
 };

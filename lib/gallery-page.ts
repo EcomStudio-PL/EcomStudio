@@ -17,3 +17,20 @@ export const GALLERY_PAGE_SIZE = 20;
 
 /** Hard ceiling for anything a client may ask the API for. */
 export const GALLERY_PAGE_MAX = 48;
+
+/**
+ * THE LIBRARY'S PAGES (pre-launch, 03.12.2026). The Library is the one surface
+ * that pages by number: the customer picks how many results one page holds —
+ * 10, 25 (default), 50 or 100 — and moves with Previous / Next. The ceiling of
+ * 100 applies to the Library only (`library: true`); every generator's gallery
+ * keeps GALLERY_PAGE_SIZE / GALLERY_PAGE_MAX.
+ */
+export const LIBRARY_PAGE_SIZES = [10, 25, 50, 100] as const;
+export type LibraryPageSize = (typeof LIBRARY_PAGE_SIZES)[number];
+export const LIBRARY_PAGE_DEFAULT: LibraryPageSize = 25;
+export const LIBRARY_PAGE_MAX = 100;
+
+export function parseLibraryPageSize(v: unknown): LibraryPageSize {
+  const n = Number(v);
+  return (LIBRARY_PAGE_SIZES as readonly number[]).includes(n) ? (n as LibraryPageSize) : LIBRARY_PAGE_DEFAULT;
+}

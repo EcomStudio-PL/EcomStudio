@@ -185,15 +185,17 @@ const FOOTER = SEED_GLOBALS.footer.content as unknown as CmsBlockContent;
   const links = footerLinks(FOOTER, NAV, "pl", makeT(DICTS.pl));
   const urls = links.map((l) => l.url);
   check("every address once", new Set(urls).size === urls.length, urls.join(" "));
-  check("GrovBase column: O nas, Kontakt, Cennik (/plany)",
+  // 03.12.2026 (pre-launch): GrovNews is a free public blog, linked in the
+  // footer's GrovBase column after the authored links.
+  check("GrovBase column: O nas, Kontakt, Cennik (/plany), GrovNews (/blog)",
     JSON.stringify(links.filter((l) => l.group === "company").map((l) => [l.label, l.url]))
-      === JSON.stringify([["O nas", "/o-nas"], ["Kontakt", "/kontakt"], ["Cennik", "/plany"]]));
+      === JSON.stringify([["O nas", "/o-nas"], ["Kontakt", "/kontakt"], ["Cennik", "/plany"], ["GrovNews", "/blog"]]));
   check("Informacje column: the three documents first, then the other published legal pages",
     JSON.stringify(links.filter((l) => l.group === "legal").map((l) => l.url))
       === JSON.stringify(["/regulamin", "/polityka-prywatnosci", "/polityka-cookies", "/umowa-powierzenia-danych"]));
   const bare = footerLinks({}, [], "pl", makeT(DICTS.pl));
-  check("with nothing configured the three documents are still there",
-    JSON.stringify(bare.map((l) => l.url)) === JSON.stringify(["/regulamin", "/polityka-prywatnosci", "/polityka-cookies"]));
+  check("with nothing configured the three documents are still there (and the blog link)",
+    JSON.stringify(bare.map((l) => l.url)) === JSON.stringify(["/blog", "/regulamin", "/polityka-prywatnosci", "/polityka-cookies"]));
   const enLinks = footerLinks(FOOTER, NAV, "en", makeT(DICTS.en));
   check("en: the authored links speak English (not the pages' Polish titles)",
     ["About us", "Contact", "Pricing", "Terms"].every((label) => enLinks.some((l) => l.label === label))

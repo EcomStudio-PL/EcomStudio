@@ -382,7 +382,9 @@ section("F. THE FOOTER — THE SHARED SiteFooter, /home ONLY, AFTER „ZGŁOŚ B
     && /html:has\(\[data-ice-launch\]:not\(\[data-ice-launch="compact"\]\)\) \[data-home-footer\]/.test(css)
     && /padding-bottom: calc\(1\.25rem \+ env\(safe-area-inset-bottom\) \+ var\(--home-footer-room\) \+ var\(--home-footer-fab\)\);/.test(css));
   check("F6 the footer gets no visibility switch (not a layout section)", !(HOME_SECTION_IDS as readonly string[]).includes("footer") && !/footer/.test(JSON.stringify(defaultHomeLayout().sections)));
-  check("F7 „Zgłoś błąd” is untouched: still mounted once at the end of <main>", count(layout, /<FeedbackCTA \/>/g) === 1);
+  // 03.12.2026 (pre-launch): the info-page branch got its own „Zgłoś błąd” too — one per branch,
+  // still only in this file; the work surface keeps exactly one at the end of its <main>.
+  check("F7 „Zgłoś błąd” is mounted once per branch (work surface + info page), only in the chrome", count(layout, /<FeedbackCTA \/>/g) === 2);
   check("F8 the footer's data rides the layout's one batch (no serial await)", /getGlobalSections\(\),\s*getNavPages\(\),\s*getPublicSite\(supabase\),\s*\]\);/.test(layout));
 }
 

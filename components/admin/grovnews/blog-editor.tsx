@@ -12,6 +12,9 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { SeoPreview } from "@/components/admin/cms/seo-preview";
 import { generatePublicSeoDraftAction, savePublicArticleAction } from "@/app/actions/grovnews-blog";
+
+/** The second (public) AI generation from a GrovNews post is retired (0189). */
+const SECOND_GENERATION = false as boolean;
 import { LANGUAGES, slugify, sourcesToText, type PostSource } from "@/lib/grovnews";
 import {
   SCHEMA_TYPES, articleSeoChecks, blogPath, headlineWarnings, isPlaceholderSlug, type FaqItem,
@@ -204,7 +207,9 @@ export function BlogEditor({ article, categories }: {
           ) : (
             <p className="text-[13px] text-muted">{t("grovnewsAdm.blog.sourceNone")}</p>
           )}
-          {article.id && article.source && (
+          {/* No second AI article from a post (0189): the published post IS the
+              blog article. Kept for an admin's existing public versions only. */}
+          {SECOND_GENERATION && article.id && article.source && (
             <div className="space-y-2 border-t border-line pt-3" data-blog-ai>
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
                 <Sparkles size={14} aria-hidden className="text-accent" />{t("grovnewsAdm.blog.aiTitle")}
