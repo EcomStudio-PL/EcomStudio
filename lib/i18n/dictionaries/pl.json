@@ -3159,7 +3159,11 @@
     "label.faqEndHint": "Instagram i Messenger pojawiają się tylko wtedy, gdy są skonfigurowane na stronie Kontakt.",
     "label.faqEndTitle": "Tytuł kafla",
     "label.faqEndCta": "Przycisk",
-    "label.faqEndUrl": "Adres przycisku"
+    "label.faqEndUrl": "Adres przycisku",
+    "appPage": {
+      "title": "Ta strona to Pulpit — wspólny ze stroną /home",
+      "body": "Jej sekcje, banery, zdjęcia, wideo, teksty, kolejność i widoczność edytujesz w Edytorze wizualnym („Strona główna / Pulpit”). Jedna zmiana od razu pojawia się na stronie publicznej i w pulpicie klienta. Bloki poniżej nie są wyświetlane na tej stronie."
+    }
   },
   "insp": {
     "title": "Inspiracje",
@@ -12348,7 +12352,7 @@
       "actions": "Akcje"
     },
     "page": {
-      "home": "Strona startowa",
+      "home": "Strona główna / Pulpit",
       "plans": "Cennik i plany",
       "tools": "Katalog narzędzi",
       "tool": "Narzędzie: {name}"
@@ -12448,6 +12452,9 @@
     "unavailable": {
       "title": "Edytor wizualny jest jeszcze niedostępny",
       "body": "Baza danych nie ma jeszcze tabel edytora (migracja 0141). Strony działają bez zmian; edytor włączy się sam po wdrożeniu migracji — bez ponownego wdrażania aplikacji."
+    },
+    "pageSub": {
+      "home": "Wspólna zawartość strony publicznej i pulpitu klienta"
     }
   },
   "toolGuide": {

@@ -53,6 +53,9 @@ export default async function VisualEditorRoute() {
     }];
   });
 
+  // A registry page that is shared with another address says so under its
+  // name — "/home" is also the public "/" (04.12.2026).
+  const pageSub = (p: IceAdminPage): string | null => (p.registryKey === "home" ? t("iceAdmin.pageSub.home") : null);
   const counts = (p: IceAdminPage) => t("iceAdmin.counts", { texts: p.texts, media: p.media });
   const lastChange = (p: IceAdminPage) => (p.lastChange
     ? <RelativeTime at={p.lastChange} locale={locale} t={t} />
@@ -96,7 +99,10 @@ export default async function VisualEditorRoute() {
               <tbody>
                 {overview.pages.map((p) => (
                   <tr key={p.id} className="border-b border-line/60 last:border-0" data-ice-page={p.path}>
-                    <td className="px-4 py-3 font-semibold">{pageName(p)}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-semibold">{pageName(p)}</span>
+                      {pageSub(p) && <span className="mt-0.5 block text-[12px] text-muted" data-ice-page-sub>{pageSub(p)}</span>}
+                    </td>
                     <td className="px-4 py-3"><code className="text-[12px] text-faint">{p.path}</code></td>
                     <td className="px-4 py-3 text-[12.5px] text-muted">{t(`iceAdmin.type.${p.type}`)}</td>
                     <td className="px-4 py-3 text-[12.5px] text-muted">{counts(p)}</td>
@@ -114,6 +120,7 @@ export default async function VisualEditorRoute() {
               <li key={p.id} className="panel rounded-2xl" data-ice-page={p.path}>
                 <div className="px-4 py-3.5">
                   <p className="truncate text-sm font-semibold">{pageName(p)}</p>
+                  {pageSub(p) && <p className="text-[12px] text-muted" data-ice-page-sub>{pageSub(p)}</p>}
                   <code className="text-[11.5px] text-faint">{p.path}</code>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-4 py-2 text-[11.5px] text-muted">

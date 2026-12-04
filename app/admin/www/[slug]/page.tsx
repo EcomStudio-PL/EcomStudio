@@ -5,6 +5,9 @@ import { ensureLaunchSectionAction } from "@/app/actions/public-pages";
 import { getPage, listBlocks, listPages, listSectionTemplates } from "@/lib/services/cms";
 import { prelaunchCampaignPanelAction } from "@/app/actions/prelaunch-admin";
 import { PrelaunchCampaign } from "@/components/admin/prelaunch-campaign";
+import { IceEditButton } from "@/components/admin/cms/visual-editor";
+import { getDictionary } from "@/lib/i18n/server";
+import { makeT } from "@/lib/i18n/t";
 
 /**
  * THE BUILDER, for one page.
@@ -37,9 +40,23 @@ export default async function AdminWwwPage({ params }: { params: Promise<{ slug:
     page.kind === "launch" ? prelaunchCampaignPanelAction() : Promise.resolve(null),
   ]);
 
+  // THE `app` PAGE ("Start — produkt") renders the customer's Start
+  // (04.12.2026): its content is edited where /home's is — one door, said
+  // plainly here instead of an empty builder that changes nothing.
+  const t = page.kind === "app" ? makeT((await getDictionary()).dict) : null;
+
   return (
     <>
       {campaign && <PrelaunchCampaign panel={campaign} />}
+      {t && (
+        <div role="note" className="panel mb-4 flex flex-col gap-3 rounded-2xl px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between" data-cms-app-page>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{t("cms.appPage.title")}</p>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{t("cms.appPage.body")}</p>
+          </div>
+          <IceEditButton path="/home" className="shrink-0 self-start sm:self-center" />
+        </div>
+      )}
       <Builder page={page} blocks={blocks} templates={templates}
         pages={pages.map((p) => ({ slug: p.slug, title: p.title, status: p.status, kind: p.kind }))}
         previewPath={`/podglad/${page.slug}`} />

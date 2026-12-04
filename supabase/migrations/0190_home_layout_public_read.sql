@@ -1,0 +1,22 @@
+-- 0190 — THE PUBLIC FRONT DOOR READS THE SAME LAYOUT AS /home (04.12.2026)
+--
+-- "/" (the CMS `app` page) and /start now render the customer's Start
+-- (components/seller-home) for a visitor too, so an admin's arrangement in
+-- „Edytuj stronę” — section order, hidden sections and items, their own names
+-- and links — must reach a visitor exactly as it reaches a customer. Without
+-- this a visitor got the DEFAULT layout: the same page, arranged differently.
+--
+-- WHAT IS OPENED: EXECUTE on home_layout_published() for `anon`, nothing else.
+-- The function (0170, security definer) returns one value: the stored layout
+-- document and its timestamp — the arrangement of a public page, the same
+-- thing the page itself shows. The table stays admin-read only (RLS
+-- unchanged), there is still no write path but home_layout_write()
+-- (authenticated, admin-checked), and no other object is touched.
+--
+-- ROLLBACK:
+--   revoke execute on function public.home_layout_published() from anon;
+-- (a visitor then gets the default layout again; nothing else changes).
+--
+-- RE-RUNNABLE: a grant is idempotent.
+
+grant execute on function public.home_layout_published() to anon;

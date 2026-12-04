@@ -7,7 +7,9 @@ import {
   AnnouncementBar, MinimalFooter, MinimalHeader, SiteHeader, SiteFooter,
 } from "@/components/cms/site-shell";
 import { LaunchPage } from "@/components/launch/launch-page";
-import { ProductSurface } from "@/components/home/product-surface";
+import { redirect } from "next/navigation";
+import { PublicSellerHome } from "@/components/seller-home/public-home";
+import { guestPreviewActive } from "@/lib/server/public-tools-flag";
 import {
   getLaunchStore, resolveLaunchContent, launchFieldsFromBlocks, launchDefaultsFrom,
 } from "@/lib/server/launch-page";
@@ -212,17 +214,23 @@ export default async function LandingPage({ searchParams }: {
 
   // ── THE PRODUCT ITSELF AS THE FRONT DOOR ───────────────────────────────
   //
-  // The third kind, added in migration 0116. It renders no authored blocks and
-  // wears no marketing chrome: it IS the application's catalogue, assembled
-  // from lib/features.ts, lib/categories.ts and lib/tool-cards.ts, in the
-  // application's own top bar. A visitor sees everything and can start
-  // nothing; a customer sees the same screen with the actions live.
+  // The third kind, added in migration 0116 — since 04.12.2026 the customer's
+  // own Start (components/seller-home): the SAME SellerHomeView, layout and
+  // media as /home, so one edit in the visual editor changes both pages. A
+  // visitor gets it in the app's guest shell, with nothing of an account; a
+  // signed-in customer is sent to /home, which IS this page with their
+  // account in it (307: the flag can move). An admin looking through
+  // „Podgląd jako gość”, or at ?preview=, sees the visitor's page.
   //
   // It sits here, inside the same resolver, for the same reason the launch
   // page does: "/" has exactly one answer, `is_homepage` gives it, and a
   // second way to decide what the front door is would be the bug 0104 already
   // fixed once.
-  if (target?.kind === "app") return <ProductSurface />;
+  if (target?.kind === "app") {
+    const asGuest = Boolean(previewing) || (visitor ? await guestPreviewActive() : false);
+    if (visitor && !asGuest) redirect("/home");
+    return <PublicSellerHome preview={asGuest} />;
+  }
 
   // ── AN ORDINARY CMS PAGE AS THE FRONT DOOR ─────────────────────────────
   // The same builder, header and footer as every other public page, so what an

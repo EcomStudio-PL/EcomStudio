@@ -105,5 +105,23 @@ check "an unknown action is refused" "$(as_user $UA "select public.home_layout_w
 check "the earlier history targets still insert (text, slot, cms, faq)" \
   "$(q "insert into content_versions (target, key, action) values ('text','a.b','save'),('slot','s','save'),('cms','c','save'),('faq','f','save') returning 1" | wc -l | tr -d ' ')" "4"
 
+# 0190 (04.12.2026): the public "/" renders the same Start for a visitor, so
+# the visitor reads the same published layout — through the function only.
+as_anon() { "${PSQL[@]}" -c "set role anon; $1" 2>&1 | sed -n 's/^.*ERROR:  //p;/ERROR/!p' | head -1; }
+echo "0190 — a visitor reads the published layout (and nothing else)"
+check "before 0190 a visitor may not call the reader" \
+  "$(as_anon "select public.home_layout_published() is not null" | grep -c 'permission denied')" "1"
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0190_home_layout_public_read.sql" >/dev/null
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0190_home_layout_public_read.sql" >/dev/null
+check "after 0190 (run twice) a visitor reads the same document a customer reads" \
+  "$(as_anon "select (public.home_layout_published()->'doc') = '$DOC1'::jsonb")" "t"
+check "…but still not the table itself (RLS: admins only)" "$(as_anon "select count(*) from public.home_layout")" "0"
+check "…and cannot write: not through the writer" \
+  "$(as_anon "select public.home_layout_write('$DOC2'::jsonb, null, 'save')" | grep -c 'permission denied')" "1"
+check "…nor into the table directly" \
+  "$(as_anon "insert into public.home_layout (doc) values ('$DOC2'::jsonb)" | grep -c 'permission denied\|row-level security')" "1"
+check "the rollback (revoke from anon) closes it again" \
+  "$("${PSQL[@]}" -c "revoke execute on function public.home_layout_published() from anon" >/dev/null; as_anon "select public.home_layout_published() is not null" | grep -c 'permission denied')" "1"
+
 echo
 if [ "$fails" -eq 0 ]; then echo "All home layout SQL tests passed."; else echo "$fails FAILED"; exit 1; fi
