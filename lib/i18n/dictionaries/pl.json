@@ -11520,6 +11520,8 @@
       "tabletRatio": "Kształt na tablecie",
       "tabletRatio54": "5:4 (domyślny, 1350 × 1080)",
       "tabletRatioWide": "Jak desktop 80:17 (1600 × 340)",
+      "tabletFile": "Plik na tablet (768–1023 px)",
+      "tabletFileHint": "Opcjonalny. Pokazywany w całości, bez przycinania (ramka {ratio}). Pusty = plik główny.",
       "tabletInheritsPhone": "Brak pliku na tablet — tablet pokazuje plik z telefonu, wyśrodkowany i przycięty do 5:4."
     },
     "library": {

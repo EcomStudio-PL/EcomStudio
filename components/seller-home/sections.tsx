@@ -11,7 +11,7 @@ import { resolveCta, sectionItem, tileState, type ResolvedCta } from "@/lib/home
 import type { ItemStates } from "@/lib/seller-home-model";
 import type { SellerHomeData } from "@/lib/server/seller-home";
 import { BeforeAfter } from "./before-after";
-import { homeSlot, iceImage, type HomeSlots, type IceImage } from "./ice-slot-image";
+import { homeSlot, iceImage, slotAlt, type HomeSlots, type IceImage } from "./ice-slot-image";
 import { MediaSlot } from "./media-slot";
 import { BannerMedia } from "./banner-media";
 import { Rail } from "./rail";
@@ -324,14 +324,25 @@ export function Showcase({ data, t, home, locale = "pl" }: { data: SellerHomeDat
   if (!state) return null;
   const cta = resolveCta(data.layout, "showcase", data.items, t, locale, data.editing);
   const visual = SHOWCASE.visual;
+  // 04.12.2026: the big tile's own tablet file (768–1023 px), shown WHOLE —
+  // a finished graphic with its own text, never cropped; none = as before.
+  const visualSlot = home ? homeSlot(home, visual.configKey) : undefined;
+  const tabletFile = visualSlot && visualSlot.mediaType === "image" ? visualSlot.tablet : undefined;
   return (
     <section className="relative overflow-hidden rounded-3xl border border-[rgb(var(--glass-border)/0.16)] bg-[rgb(var(--surface)/0.62)] p-2 shadow-[0_24px_60px_-40px_rgb(var(--accent)/0.6)] sm:p-2.5"
       aria-label={t("sellerHome.showcase.label")} data-seller-showcase>
       <div className="grid gap-2 sm:gap-2.5 lg:grid-cols-[2fr_3fr]">
         <div className="relative aspect-[var(--ar-phone)] overflow-hidden rounded-2xl sm:aspect-[var(--ar-tablet)] lg:aspect-auto"
           style={{ "--ar-phone": ratioOf(SHOWCASE.frame.phone), "--ar-tablet": ratioOf(SHOWCASE.frame.tablet) } as CSSProperties}>
-          <MediaSlot media={visual} fill tone={2} sizes="(max-width: 1023px) 100vw, 40vw" home={home}
-            label={t("sellerHome.slot.showcase")} hint={size(t, visual.width, visual.height)} />
+          <div className={cn("absolute inset-0", tabletFile && "md:max-lg:hidden")}>
+            <MediaSlot media={visual} fill tone={2} sizes="(max-width: 1023px) 100vw, 40vw" home={home}
+              label={t("sellerHome.slot.showcase")} hint={size(t, visual.width, visual.height)} />
+          </div>
+          {tabletFile && visualSlot && home && (
+            // eslint-disable-next-line @next/next/no-img-element -- a library file, painted whole
+            <img src={tabletFile} alt={slotAlt(visualSlot, home.locale)} loading="lazy" decoding="async" data-showcase-tablet=""
+              className="absolute inset-0 hidden h-full w-full object-contain md:max-lg:block" />
+          )}
           <StatusBadge status={state.status} t={t} className="absolute left-3 top-3" />
         </div>
         <FadeGallery tiles={tag(gridTiles("showcase", data), "showcase")} label={t("sellerHome.slot.result")}

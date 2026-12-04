@@ -904,12 +904,14 @@ function SlotPanel({ ctx, element, spec, onClose, onBack, onDone, label }: {
                       const own = f.label === "phone" ? mobile : f.label === "tablet" && spec.tablet ? tablet ?? tabletStandIn : null;
                       const ratio = f.label === "phone" ? phoneRatio : f.label === "tablet" ? tabletRatio : f.ratio;
                       const crop = own ? (f.label === "phone" || own === tabletStandIn ? view.cropM : view.cropT) : view.crop;
+                      // A non-banner tablet file (the showcase's) is shown whole.
+                      const whole = f.label === "tablet" && own !== null && own === tablet && !spec.banner;
                       return (
                         <figure key={f.label} className={s.figure}>
                           <div className={s.frame} style={{ aspectRatio: ratio }}>
                             {spec.positionOnly
                               ? <MediaPaint asset={media} fit={state.fit} position={view.position} min={320} />
-                              : <MediaPaint asset={own ?? media} crop={crop} fit={state.fit} min={320} />}
+                              : <MediaPaint asset={own ?? media} crop={whole ? undefined : crop} fit={whole ? "contain" : state.fit} min={320} />}
                           </div>
                           <figcaption className={s.frameCaption}>{t(`ice.media.frame.${f.label}`)}</figcaption>
                         </figure>
@@ -934,6 +936,22 @@ function SlotPanel({ ctx, element, spec, onClose, onBack, onDone, label }: {
                   </div>
                   {!view.poster && !stilling && <p className={s.warn}>{t(spec.gif ? "ice.media.posterMissingTile" : "ice.media.posterMissing")}</p>}
                   {media.kind === "video" && <p className={s.meta}>{t("ice.media.videoNote")}</p>}
+                </div>
+              )}
+
+              {spec.tablet && !spec.banner && (
+                // 04.12.2026: a tablet file of its own (768–1023 px) for a
+                // non-banner slot — the showcase's big tile. Shown whole
+                // (contain) in the tablet frame, so it has no crop; empty =
+                // the main file, exactly as before.
+                <div className={s.field} data-slot-tablet>
+                  <span className={s.label}>{t("ice.media.tabletFile")}</span>
+                  <p className={s.meta}>{t("ice.media.tabletFileHint", { ratio: ratioText(tabletRatio, ctx.locale) })}</p>
+                  <AssetChooser ctx={ctx} kind={media?.kind === "video" ? "video" : "image"} disabled={!media}
+                    onPick={(a) => edit((d) => ({ ...d, tablet: a, cropT: CENTER }))}
+                    onRemove={tablet ? () => edit((d) => ({ ...d, tablet: null, cropT: CENTER })) : undefined} />
+                  {!media && <p className={s.meta}>{t("ice.media.mobileNeedsMain")}</p>}
+                  {tablet ? <AssetLine asset={tablet} /> : media && <p className={s.note}>{t("ice.media.deviceInherits")}</p>}
                 </div>
               )}
 

@@ -217,7 +217,8 @@ export function homePage(layout: HomeLayout = defaultHomeLayout()): IcePage {
       elements: [
         text(SHOWCASE.ctaKey, "button", SHORT),
         media(homeSlot(SHOWCASE.visual, {
-          video: true,
+          // 04.12.2026: an optional tablet file (768–1023 px), shown whole.
+          video: true, tablet: true,
           frames: [
             { label: "phone", ratio: ratioOf(SHOWCASE.frame.phone) },
             { label: "tablet", ratio: ratioOf(SHOWCASE.frame.tablet) },

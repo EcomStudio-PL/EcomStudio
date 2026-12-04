@@ -11516,6 +11516,8 @@
       "tabletRatio": "Form auf dem Tablet",
       "tabletRatio54": "5:4 (Standard, 1350 × 1080)",
       "tabletRatioWide": "Wie Desktop 80:17 (1600 × 340)",
+      "tabletFile": "Tablet-Datei (768–1023 px)",
+      "tabletFileHint": "Optional. Wird vollständig gezeigt, nie zugeschnitten (Rahmen {ratio}). Leer = Hauptdatei.",
       "tabletInheritsPhone": "Keine Tablet-Datei — das Tablet zeigt die Handy-Datei, zentriert und auf 5:4 zugeschnitten."
     },
     "library": {

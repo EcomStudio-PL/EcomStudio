@@ -378,9 +378,12 @@ async function sectionA() {
     check("A8e no other /home slot takes a GIF (featured cards, samples, banners, grids, pairs)",
       allElements(HOME).flatMap((e) => e.slots ?? []).filter((x) => x.gif).every((x) => x.key.startsWith("homeMedia.carousel.")));
     const promoSpecs = Object.values(PROMO_BANNERS).map((b) => slotSpec(b.media.configKey));
-    check("A8f the three promo banners (and only they) take a tablet file, a phone shape and the dimming",
+    // 04.12.2026 (homepage hotfix, intentional): the showcase's big tile also
+    // takes a tablet file (shown whole) — still not a banner.
+    check("A8f the three promo banners (and only they) are banners (phone shape, dimming); a tablet file: those three + the showcase's big tile",
       promoSpecs.every((x) => x?.tablet && x?.banner && x?.mobile && x?.video)
-      && allElements(HOME).flatMap((e) => e.slots ?? []).filter((x) => x.tablet || x.banner).length === 3);
+      && allElements(HOME).flatMap((e) => e.slots ?? []).filter((x) => x.banner).length === 3
+      && allElements(HOME).flatMap((e) => e.slots ?? []).filter((x) => x.tablet && !x.banner).map((x) => x.key).join() === "homeMedia.showcase.visual");
   }
   if (adminSlotKey) {
     const fn = adminSlotKey;

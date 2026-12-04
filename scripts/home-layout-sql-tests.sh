@@ -148,5 +148,34 @@ check "tr 80:17 / 5:4 accepted; 16:9, a number, an unknown key refused; the 0186
   "$(q "select string_agg(public.media_crop_ok(c::jsonb)::text, ',') from (values ('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":\"80:17\"}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":\"5:4\"}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":\"16:9\"}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":5}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"zz\":1}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"pr\":\"5:4\",\"ov\":40,\"t\":{\"x\":1,\"y\":1,\"zoom\":1},\"m\":{\"x\":1,\"y\":1,\"zoom\":1}}')) v(c)")" \
   "true,true,false,false,false,true"
 
+# 0193 (04.12.2026, hotfix): the four tablet files, pair 2 → GrovShot, caption
+# keys, the EN / DE subtitle twins — precise, idempotent, history kept.
+echo "0193 — tablet files, before/after bindings, subtitle twins"
+q "create table if not exists public.media_assets (id uuid primary key default gen_random_uuid(), kind text not null default 'image', storage_path text, external_url text, title text, mime text, size_bytes bigint, width int, height int, folder text, alt text)" >/dev/null
+q "create table if not exists public.media_slots (slot_key text primary key, media_type text not null default 'image', media_id uuid, tablet_media_id uuid, updated_at timestamptz)" >/dev/null
+q "create table if not exists public.content_overrides (key text, locale text, value text not null, updated_at timestamptz not null default now(), updated_by uuid, primary key (key, locale))" >/dev/null
+q "insert into media_assets (id, kind, storage_path) values ('00000000-0000-0000-0000-0000000000a1', 'image', 'x.png'), ('00000000-0000-0000-0000-0000000000a2', 'video', 'v.mp4'), ('00000000-0000-0000-0000-0000000000a3', 'image', 'own-tablet.png')" >/dev/null
+q "insert into media_slots values ('homeMedia.promo.1', 'image', '00000000-0000-0000-0000-0000000000a1', null), ('homeMedia.promo.2', 'video', '00000000-0000-0000-0000-0000000000a2', null), ('homeMedia.promo.3', 'image', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a3'), ('homeMedia.showcase.visual', 'image', '00000000-0000-0000-0000-0000000000a1', null)" >/dev/null
+q "insert into content_overrides (key, locale, value) values ('sellerHome.industry.beauty', 'pl', 'Akcesoria dla zwierząt'), ('sellerHome.industry.pets', 'pl', 'Smartwatche'), ('sellerHome.industry.pets', 'en', 'Wearables'), ('sellerHome.industry.tools', 'pl', 'Coś innego')" >/dev/null
+P93='{"v":1,"seq":{"beforeAfter":6},"sections":[{"id":"beforeAfter"}],"beforeAfter":[{"n":1,"id":"ba-1","from":"thumbnail","item":"ecommerce.thumbnail","industry":"home_garden"},{"n":2,"id":"ba-2","from":"retouch","item":"retouch","industry":"beauty"},{"n":3,"id":"ba-3","from":"context","item":"retouch","industry":"pets"},{"n":4,"id":"ba-4","from":"packshot","item":"ecommerce.thumbnail","industry":"tools","hidden":true},{"n":5,"id":"ba-5","from":"grovshot","item":"generator","industry":"fashion"},{"n":6,"id":"ba-6","from":"whiteBg","item":"custom","industry":"automotive"}]}'
+q "update public.home_layout set doc = '$P93'::jsonb where id = 'home'" >/dev/null
+before_rows=$(q "select count(*) from content_versions where target='layout'")
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0193_home_tablet_media_and_pair_bindings.sql" >/dev/null
+check "ba-2 → generator/grovshot; ba-3 / ba-4 caption keys → the bound tool's; ba-6 an admin changed (custom) left alone; hidden, n, industry kept" \
+  "$(q "select string_agg(e->>'id' || '=' || (e->>'item') || '/' || (e->>'from') || '/' || (e->>'n') || '/' || (e->>'industry') || coalesce(':' || (e->>'hidden'), ''), ',' order by ord) from home_layout, jsonb_array_elements(doc->'beforeAfter') with ordinality x(e, ord)")" \
+  "ba-1=ecommerce.thumbnail/thumbnail/1/home_garden,ba-2=generator/grovshot/2/beauty,ba-3=retouch/retouch/3/pets,ba-4=ecommerce.thumbnail/thumbnail/4/tools:true,ba-5=generator/grovshot/5/fashion,ba-6=custom/whiteBg/6/automotive"
+check "four library files (external URL, jpeg, real sizes); tablet set only on an EMPTY tablet of an IMAGE slot (video slot and an admin's own tablet untouched)" \
+  "$(q "select count(*) from media_assets where external_url like 'https://grovbase.com/home-media/tablet/%' and mime = 'image/jpeg' and kind = 'image'")/$(q "select string_agg(slot_key || '=' || coalesce(a.title, s.tablet_media_id::text, '-'), ',' order by slot_key) from media_slots s left join media_assets a on a.id = s.tablet_media_id and a.external_url is not null")" \
+  "4/homeMedia.promo.1=Tablet · Generator GrovShot (1350×1080),homeMedia.promo.2=-,homeMedia.promo.3=00000000-0000-0000-0000-0000000000a3,homeMedia.showcase.visual=Tablet · Gotowe zdjęcia w 3 krokach (1536×960)"
+check "EN / DE subtitle twins only for a PL label the admin set (and never over an existing override)" \
+  "$(q "select string_agg(key || ':' || locale || '=' || value, ',' order by key, locale) from content_overrides where locale <> 'pl'")" \
+  "sellerHome.industry.beauty:de=Tierbedarf,sellerHome.industry.beauty:en=Pet supplies,sellerHome.industry.pets:de=Smartwatches,sellerHome.industry.pets:en=Wearables"
+check "one layout history row, its BEFORE the exact earlier document" \
+  "$(( $(q "select count(*) from content_versions where target='layout'") - before_rows ))/$(q "select (before->'doc') = '$P93'::jsonb and after->>'migration' = '0193' from content_versions where target='layout' order by created_at desc limit 1")" "1/t"
+snap=$(q "select md5(string_agg(x, '|')) from (select doc::text x from home_layout union all select (select string_agg(slot_key || coalesce(tablet_media_id::text, ''), ',' order by slot_key) from media_slots) union all select (select count(*)::text from media_assets) union all select (select string_agg(key || locale || value, ',' order by key, locale) from content_overrides)) t")
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0193_home_tablet_media_and_pair_bindings.sql" >/dev/null
+check "a second run changes nothing and writes no history" \
+  "$(q "select md5(string_agg(x, '|')) from (select doc::text x from home_layout union all select (select string_agg(slot_key || coalesce(tablet_media_id::text, ''), ',' order by slot_key) from media_slots) union all select (select count(*)::text from media_assets) union all select (select string_agg(key || locale || value, ',' order by key, locale) from content_overrides)) t")/$(( $(q "select count(*) from content_versions where target='layout'") - before_rows ))" "$snap/1"
+
 echo
 if [ "$fails" -eq 0 ]; then echo "All home layout SQL tests passed."; else echo "$fails FAILED"; exit 1; fi

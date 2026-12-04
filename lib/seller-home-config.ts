@@ -249,15 +249,16 @@ const ba = (n: number, item: string, name: string, industry: Industry): BeforeAf
 });
 
 export const BEFORE_AFTER: readonly BeforeAfterDef[] = [
+  // Bound by what each pair SHOWS (04.12.2026, hotfix): a new lifestyle scene
+  // → Generator GrovShot, a clean white-background packshot → Packshot
+  // (retouch), an offer image → Miniaturka. The caption is the bound tool's
+  // own name (`from` = that tool's key), the same in PL / EN / DE.
   ba(1, "ecommerce.thumbnail", "thumbnail", "home_garden"),
-  ba(2, "retouch", "retouch", "beauty"),
-  // 04.12.2026: bound by what each tile SHOWS (its stored name), not by its
-  // place — ba3 / ba6 show Packshot (retouch), ba4 a Miniaturka. The i18n
-  // `from` keys (context / packshot / whiteBg) stay: they carry the names.
-  ba(3, "retouch", "context", "pets"),
-  ba(4, "ecommerce.thumbnail", "packshot", "tools"),
+  ba(2, "generator", "grovshot", "beauty"),
+  ba(3, "retouch", "retouch", "pets"),
+  ba(4, "ecommerce.thumbnail", "thumbnail", "tools"),
   ba(5, "generator", "grovshot", "fashion"),
-  ba(6, "retouch", "whiteBg", "automotive"),
+  ba(6, "retouch", "retouch", "automotive"),
 ];
 
 /* ── 4 / 6 / 10. the banners ──────────────────────────────────────────────*/

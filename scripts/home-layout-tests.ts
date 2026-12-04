@@ -19,6 +19,7 @@
  *      parallel systems
  */
 import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -40,6 +41,7 @@ import { SellerHomeView } from "@/components/seller-home/seller-home";
 import { ToolCarousel } from "@/components/seller-home/tool-carousel";
 import { gridTiles, pairCards, toolTiles } from "@/components/seller-home/home-view";
 import { MediaSlot } from "@/components/seller-home/media-slot";
+import { Showcase } from "@/components/seller-home/sections";
 import { SQUARE_BREAKPOINTS, fadeMask, masonryCut, squareRows } from "@/components/seller-home/grid-window";
 import { homePage, icePageFor, slotSpec } from "@/lib/ice/registry";
 import { groupPairs, groupRefs, refSuffix } from "@/lib/ice/pairs";
@@ -421,10 +423,13 @@ section("H. BINDINGS BY WHAT A TILE SHOWS, EDITABLE BUTTONS, LIGHT THEME");
 {
   const d = defaultHomeLayout();
   const ba = Object.fromEntries(d.beforeAfter.map((e) => [e.id, e.item]));
-  check("H1 before/after bound by name: Miniaturka → ecommerce.thumbnail, Packshot → retouch, GrovShot → generator (ids, n, from kept)",
-    ba["ba-1"] === "ecommerce.thumbnail" && ba["ba-2"] === "retouch" && ba["ba-3"] === "retouch" && ba["ba-4"] === "ecommerce.thumbnail"
+  // 04.12.2026 (hotfix, intentional): bound by what each PAIR SHOWS — pair 2
+  // (cage → a lifestyle scene with a rabbit) is GrovShot, not Packshot; every
+  // caption key (`from`) is the bound tool's own, so PL / EN / DE agree.
+  check("H1 before/after bound by what it shows: Miniaturka → ecommerce.thumbnail, Packshot → retouch, GrovShot → generator (ids, n, industry kept)",
+    ba["ba-1"] === "ecommerce.thumbnail" && ba["ba-2"] === "generator" && ba["ba-3"] === "retouch" && ba["ba-4"] === "ecommerce.thumbnail"
     && ba["ba-5"] === "generator" && ba["ba-6"] === "retouch"
-    && d.beforeAfter.map((e) => `${e.id}:${e.n}:${e.from}:${e.industry}`).join() === "ba-1:1:thumbnail:home_garden,ba-2:2:retouch:beauty,ba-3:3:context:pets,ba-4:4:packshot:tools,ba-5:5:grovshot:fashion,ba-6:6:whiteBg:automotive");
+    && d.beforeAfter.map((e) => `${e.id}:${e.n}:${e.from}:${e.industry}`).join() === "ba-1:1:thumbnail:home_garden,ba-2:2:grovshot:beauty,ba-3:3:retouch:pets,ba-4:4:thumbnail:tools,ba-5:5:grovshot:fashion,ba-6:6:retouch:automotive");
   check("H2 banner 3 presents Packshot (retouch), the showcase GrovShot (generator); promo1/promo2 unchanged",
     sectionItem(d, "promo3") === "retouch" && PROMO_BANNERS.third.item === "retouch" && sectionItem(d, "showcase") === "generator" && SHOWCASE.item === "generator"
     && sectionItem(d, "promo1") === "generator" && sectionItem(d, "promo2") === "custom");
@@ -512,6 +517,60 @@ section("H. BINDINGS BY WHAT A TILE SHOWS, EDITABLE BUTTONS, LIGHT THEME");
   const css = read("app/globals.css");
   check("H24 the launch page follows the theme: its dark ramp only under .dark; no forceDark on its logo or footer",
     /:root\.dark \[data-launch-page\] \{\n  --bg: 13 8 19;/.test(css) && !/forceDark/.test(read("components/launch/launch-page.tsx")) && !/forceDark/.test(read("app/page.tsx")));
+}
+
+/* ── I. 04.12.2026 (hotfix): tablet graphics, pairs bound by what they show ─ */
+
+section("I. TABLET FILES (3 BANNERS + THE BIG TILE), PAIRS BY WHAT THEY SHOW");
+{
+  // 1. the big tile („Gotowe zdjęcia w 3 krokach”) takes a tablet file like a banner, editable.
+  const spec = slotSpec(SHOWCASE.visual.configKey);
+  check("I1 the showcase's big tile accepts its own tablet file in „Edytuj stronę” (spec.tablet), without becoming a banner",
+    Boolean(spec?.tablet) && !spec?.banner && Boolean(spec?.video));
+  const vis = (tablet?: string): ResolvedSlot => ({
+    key: SHOWCASE.visual.configKey, mediaType: "image", alt: "", fit: "cover", position: "center center", autoplay: false, muted: true, loop: false, controls: false,
+    desktop: "https://cdn.example/visual.webp", desktopWidth: 1080, desktopHeight: 1350, ...(tablet ? { tablet } : {}),
+  } as ResolvedSlot);
+  const withTab = html(createElement(Showcase, { data: D(), t: T, home: { slots: { [SHOWCASE.visual.configKey]: vis("https://grovbase.com/home-media/tablet/showcase-3-kroki-1536x960.jpeg") }, locale: "pl" }, locale: "pl" }));
+  const without = html(createElement(Showcase, { data: D(), t: T, home: { slots: { [SHOWCASE.visual.configKey]: vis() }, locale: "pl" }, locale: "pl" }));
+  check("I2 with a tablet file: shown ONLY at 768–1023 px, WHOLE (object-contain), in the 8:5 frame; the main file hidden there only",
+    /<img[^>]*data-showcase-tablet=""[^>]*class="absolute inset-0 hidden h-full w-full object-contain md:max-lg:block"/.test(withTab)
+    && withTab.includes('class="absolute inset-0 md:max-lg:hidden"') && SHOWCASE.frame.tablet.width / SHOWCASE.frame.tablet.height === 1536 / 960);
+  check("I3 without one: exactly as before (no tablet image, the main file everywhere)",
+    !without.includes("data-showcase-tablet") && !without.includes("md:max-lg:hidden"));
+  const panel = read("components/ice/editor/media-panel.tsx");
+  check("I4 the editor's field: choose / remove the tablet file (same chooser, save, undo, history), preview whole",
+    /spec\.tablet && !spec\.banner && \(/.test(panel) && /data-slot-tablet/.test(panel) && /fit=\{whole \? "contain" : state\.fit\}/.test(panel)
+    && ["pl", "en", "de"].every((l) => { const d = JSON.parse(read(`lib/i18n/dictionaries/${l}.json`)) as { ice: { media: Record<string, string> } }; return Boolean(d.ice.media.tabletFile && d.ice.media.tabletFileHint?.includes("{ratio}")); }));
+  // 2. the delivered files, byte for byte, where the library rows point.
+  const files: Record<string, string> = {
+    "promo1-grovshot-1350x1080.jpeg": "781b3b8b937dba4fdc7dffec5a13ed67bcbddce5132fbbc11a91c8a812e8e607",
+    "promo2-wlasny-prompt-1350x1080.jpeg": "c0eb65e345229c0b871558e630ea9701d7e1a8fd8f376d073cc3a573832097a9",
+    "promo3-packshot-1350x1080.jpeg": "2bf6e2505822842f1611d7ab2dd7b906a2aebee138bcfd73172a34168dc82497",
+    "showcase-3-kroki-1536x960.jpeg": "76410a520fb95187f9139d4e277df73af1b882310f90fcba9f671c5919009471",
+  };
+  const mig = read("supabase/migrations/0193_home_tablet_media_and_pair_bindings.sql");
+  check("I5 the four delivered JPEGs are served unchanged (sha256) and 0193 registers each one, to its own slot only",
+    Object.entries(files).every(([f, sha]) => createHash("sha256").update(readFileSync(`public/home-media/tablet/${f}`)).digest("hex") === sha && mig.includes(`https://grovbase.com/home-media/tablet/${f}`))
+    && /\('homeMedia\.promo\.1',\s+'https:\/\/grovbase\.com\/home-media\/tablet\/promo1-grovshot/.test(mig)
+    && /\('homeMedia\.promo\.2',\s+'https:\/\/grovbase\.com\/home-media\/tablet\/promo2-wlasny-prompt/.test(mig)
+    && /\('homeMedia\.promo\.3',\s+'https:\/\/grovbase\.com\/home-media\/tablet\/promo3-packshot/.test(mig)
+    && /\('homeMedia\.showcase\.visual', 'https:\/\/grovbase\.com\/home-media\/tablet\/showcase-3-kroki/.test(mig)
+    && /and s\.tablet_media_id is null/.test(mig) && !/delete from|drop |truncate/i.test(mig.replace(/^--.*$/gm, "")));
+  // 3. the pairs: caption = the bound tool's own name, in every language; link = its tool.
+  const cards = pairCards(D(), T, "pl");
+  const byN = Object.fromEntries(cards.map((c) => [c.n, `${c.item}|${c.name}`]));
+  check("I6 pair 2 (the rabbit scene) is Generator GrovShot → generator, not Packshot; every caption names its own tool",
+    byN[2] === "generator|sellerHome.tool.grovshot.name" && byN[1] === "ecommerce.thumbnail|sellerHome.tool.thumbnail.name"
+    && byN[3] === "retouch|sellerHome.tool.retouch.name" && byN[4] === "ecommerce.thumbnail|sellerHome.tool.thumbnail.name"
+    && byN[5] === "generator|sellerHome.tool.grovshot.name" && byN[6] === "retouch|sellerHome.tool.retouch.name");
+  check("I7 those names exist in PL / EN / DE (Generator GrovShot, Packshot, Miniaturka / Thumbnail / Vorschaubild)",
+    ["pl", "en", "de"].every((l) => { const d = JSON.parse(read(`lib/i18n/dictionaries/${l}.json`)) as { sellerHome: { tool: Record<string, { name: string }> } };
+      return d.sellerHome.tool.grovshot.name === "Generator GrovShot" && d.sellerHome.tool.retouch.name === "Packshot" && Boolean(d.sellerHome.tool.thumbnail.name); }));
+  const rendered = html(createElement(SellerHomeView, { data: D(), t: T, locale: "pl" }));
+  check("I8 heading link and picture of pair 2 lead to the GrovShot generator (one binding, the same resolver for guest and customer)",
+    /data-ba-link="generator" href="\/t\/generator"|href="\/t\/generator"[^>]*data-ba-link="generator"/.test(rendered)
+    && /data-ba-card="ba2"[\s\S]*?data-before-after-href="\/t\/generator"/.test(rendered));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
