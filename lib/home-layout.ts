@@ -23,11 +23,12 @@
  * with the same functions, the tests hold both.
  */
 import {
-  BEFORE_AFTER, BEFORE_AFTER_SIZE, CAROUSEL, FEATURED, INDUSTRIES, SESSIONS, SHOWCASE, THUMBNAILS, THUMBNAIL_SQUARE, UPLOAD_TOOLS,
+  BEFORE_AFTER, BEFORE_AFTER_SIZE, CAROUSEL, FEATURED, INDUSTRIES, PROMO_BANNERS, SESSIONS, SHOWCASE, THUMBNAILS, THUMBNAIL_SQUARE, UPLOAD_TOOLS,
   type Industry, type MediaPair, type MediaSrc, type UploadToolKey,
 } from "@/lib/seller-home-config";
 import { CATALOG_ITEMS } from "@/lib/tool-cards";
-import { CATEGORIES } from "@/lib/categories";
+import type { ItemStates, ItemStatus } from "@/lib/seller-home-model";
+import { CATEGORIES, categoryHref, categoryPath } from "@/lib/categories";
 
 /* ── sections ─────────────────────────────────────────────────────────────── */
 
@@ -42,7 +43,7 @@ export const isHomeSectionId = (v: unknown): v is HomeSectionId =>
 
 /** Sections whose button opens a tool — the tool can be changed ("link przycisku"). */
 export const SECTION_TOOL: Readonly<Partial<Record<HomeSectionId, string>>> = {
-  promo1: "generator", promo2: "custom", promo3: "ecommerce.set",
+  promo1: "generator", promo2: "custom", promo3: PROMO_BANNERS.third.item ?? "retouch",
   showcase: SHOWCASE.item, thumbnails: THUMBNAILS.item,
 };
 
@@ -58,7 +59,7 @@ type Entry = { id: string; hidden?: boolean };
  *  its i18n keys and its picture's config key. */
 export type HomeToolEntry = Entry & { item: string; name?: HomeText; sub?: HomeText; href?: string; from?: string };
 /** A before/after pair: slots `homeMedia.beforeAfter.<n>.before/.after`. */
-export type HomePairEntry = Entry & { item: string; industry: Industry; n: number; name?: HomeText; from?: string };
+export type HomePairEntry = Entry & { item: string; industry: Industry; n: number; name?: HomeText; from?: string; href?: string };
 /** A photo of a grid: slot `<prefix>.<n>`, its product photo `<prefix>.<n>.ref`. */
 export type HomeTileEntry = Entry & { n: number };
 /** A pill of the upload tile — one of the tools it can hand a photo to. */
@@ -91,6 +92,9 @@ export type HomeLayout = {
   /** The last slot number handed out per numbered list — never reused, so a
    *  new item never inherits a removed one's picture. */
   seq: { beforeAfter: number; thumbnails: number; sessions: number; showcase: number };
+  /** The page's named buttons (04.12.2026): text, target and visibility an
+   *  admin set — only the ones changed; absent = the page as drawn. */
+  ctas?: HomeCtas;
 };
 
 /** How many items a list may hold, and the highest slot number it may use. */
@@ -308,7 +312,8 @@ export function normalizeHomeLayout(raw: unknown): HomeLayout {
     const industry = (INDUSTRIES as readonly string[]).includes(e.industry as string) ? e.industry as Industry : "home_garden";
     const name = cleanText(e.name, NAME_MAX);
     const from = typeof e.from === "string" && FROM.test(e.from) ? e.from : undefined;
-    return { ...b, item: e.item, industry, n, ...(name ? { name } : {}), ...(from ? { from } : {}) };
+    const href = cleanHref(e.href);
+    return { ...b, item: e.item, industry, n, ...(name ? { name } : {}), ...(from ? { from } : {}), ...(href ? { href } : {}) };
   }));
   const grid = (k: GridListKey) => {
     const used = new Set<number>();
@@ -337,6 +342,8 @@ export function normalizeHomeLayout(raw: unknown): HomeLayout {
     showcase: grid("showcase"),
     seq: { ...d.seq },
   };
+  const ctas = cleanCtas(o.ctas);
+  if (ctas) layout.ctas = ctas;
   // The counters never go back, and never below a number in use.
   const seq = obj(o.seq) ?? {};
   for (const k of ["beforeAfter", "thumbnails", "sessions", "showcase"] as const) {
@@ -492,6 +499,10 @@ export function layoutItems(l: HomeLayout): string[] {
   l.featured.forEach((e) => keys.add(e.item));
   l.beforeAfter.forEach((e) => keys.add(e.item));
   l.sections.forEach((s) => { if (s.item) keys.add(s.item); });
+  // A tile's own link to another tool, and every button's target: the page
+  // must know whether this viewer is offered it.
+  [...l.carousel, ...l.featured, ...l.beforeAfter].forEach((e) => { const x = e.href ? hrefTool(e.href) : null; if (x) keys.add(x); });
+  HOME_CTA_IDS.forEach((id) => { const x = ctaTargetItem(l, id); if (x) keys.add(x); });
   return [...keys];
 }
 
@@ -539,4 +550,217 @@ export function elementVisible(input: { sectionHidden: boolean; hidden?: boolean
 /** A stable fingerprint of a layout (what the editor compares before saving). */
 export function layoutKey(l: HomeLayout): string {
   return JSON.stringify(l);
+}
+
+/* ── the page's buttons (CTA), 04.12.2026 ─────────────────────────────────── */
+
+/**
+ * Every named button of the page, by a STABLE id (never its place): the three
+ * banners', the showcase's, Miniaturki's two (heading and under the gallery —
+ * independent), Sesje's two. Tiles (carousel, before/after, Moda tools) are
+ * links themselves and keep their own `item` / `href` (the list editor).
+ *
+ * Four things are kept apart: the tool a SECTION presents (`sections[].item`
+ * — it decides whether the section shows), the button's TARGET (`item`, or a
+ * custom `href`), the button's TEXT, and the button's own VISIBILITY. Hiding
+ * a button never hides its section; a button whose target this viewer is not
+ * offered is not drawn (resolveCta) — a custom link to a tool's own route
+ * counts as that tool (hrefTool), so no link gets round the switchboard.
+ */
+export const HOME_CTA_IDS = [
+  "promo1", "promo2", "promo3", "showcase", "thumbnails.head", "thumbnails.gallery", "sessions.studio", "sessions.outdoor",
+] as const;
+export type HomeCtaId = (typeof HOME_CTA_IDS)[number];
+export const isHomeCtaId = (v: unknown): v is HomeCtaId => typeof v === "string" && (HOME_CTA_IDS as readonly string[]).includes(v);
+
+/** The section each button is drawn in. */
+export const CTA_SECTION: Readonly<Record<HomeCtaId, HomeSectionId>> = {
+  promo1: "promo1", promo2: "promo2", promo3: "promo3", showcase: "showcase",
+  "thumbnails.head": "thumbnails", "thumbnails.gallery": "thumbnails", "sessions.studio": "sessions", "sessions.outdoor": "sessions",
+};
+/** Each button's own (translated, ICE-editable) text — used when the admin wrote none. */
+export const CTA_LABEL_KEY: Readonly<Record<HomeCtaId, string>> = {
+  promo1: PROMO_BANNERS.first.ctaKey ?? "sellerHome.promo.1.cta",
+  promo2: PROMO_BANNERS.second.ctaKey ?? "sellerHome.promo.2.cta",
+  promo3: PROMO_BANNERS.third.ctaKey ?? "sellerHome.promo.3.cta",
+  showcase: SHOWCASE.ctaKey,
+  "thumbnails.head": THUMBNAILS.tryKey,
+  "thumbnails.gallery": THUMBNAILS.ctaKey,
+  "sessions.studio": SESSIONS.studio.labelKey,
+  "sessions.outdoor": SESSIONS.outdoor.labelKey,
+};
+
+/** A button as an admin changed it; every field optional (absent = default). */
+export type HomeCta = {
+  /** Its text per language (a language not written keeps the page's text). */
+  label?: HomeText;
+  /** "url" = a custom address in `href`; absent = a tool (`item`, else the default). */
+  link?: "url";
+  item?: string;
+  href?: string;
+  /** Not shown to customers (kept, and restorable, in the editor). */
+  hidden?: boolean;
+};
+export type HomeCtas = Partial<Record<HomeCtaId, HomeCta>>;
+
+export const CTA_LABEL_MAX = 40;
+/** Tools kept for history (an older workflow a newer tool replaced) — the
+ *  editor lists them apart, and a new binding should not pick them. */
+export const HISTORICAL_ITEMS: ReadonlySet<string> = new Set(["ecommerce.packshot"]);
+export const CTA_HREF_MAX = 500;
+/** Our own hosts: an https link to one is an internal path. */
+const OWN_HOSTS = new Set(["grovbase.com", "www.grovbase.com"]);
+
+/**
+ * A button's custom address, or undefined: an internal path ("/…", the same
+ * rule as a tile's link) or an https URL — never javascript:, data:, http:,
+ * a protocol-relative "//", credentials, spaces or control characters.
+ */
+export function cleanCtaHref(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const s = v.trim();
+  if (!s || s.length > CTA_HREF_MAX || /\s/.test(s) || BAD_TEXT.test(s)) return undefined;
+  if (s.startsWith("/")) return cleanHref(s);
+  if (!/^https:\/\//i.test(s)) return undefined;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:" || u.username || u.password || !u.hostname.includes(".")) return undefined;
+    return u.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The path of an address on THIS site ("/…" or https://grovbase.com/…), else null. */
+export function internalPath(href: string): string | null {
+  if (href.startsWith("/")) return href;
+  try {
+    const u = new URL(href);
+    return OWN_HOSTS.has(u.hostname.toLowerCase()) ? `${u.pathname}${u.search}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Every tool route, longest first: [path (no query), query or "", item key]. */
+const TOOL_ROUTES: readonly [string, string, string][] = [
+  ...CATALOG_ITEMS.map((i) => { const [p, q = ""] = i.href.split("?"); return [p, q, i.key] as [string, string, string]; }),
+  ...CATEGORIES.flatMap((c) => [categoryPath(c), categoryHref(c)].map((h) => {
+    const [p, q = ""] = h.split("?");
+    return [p, q, `cat:${c.key}`] as [string, string, string];
+  })),
+].sort((a, b) => b[0].length - a[0].length || b[1].length - a[1].length);
+
+/**
+ * The tool an address opens, when it is one of the tools' own routes (its
+ * page or anything under it) — so a custom link is held to that tool's
+ * visibility. Anything else (a CMS page, /plan, an outside site) → null.
+ */
+export function hrefTool(href: string): string | null {
+  const path = internalPath(href);
+  if (!path) return null;
+  const [p0, rest = ""] = path.split("#")[0].split("?");
+  const p = p0.length > 1 ? p0.replace(/\/+$/, "") : p0;
+  for (const [route, query, key] of TOOL_ROUTES) {
+    if (p !== route && !p.startsWith(`${route}/`)) continue;
+    if (query && !rest.split("&").includes(query)) continue;
+    return key;
+  }
+  return null;
+}
+
+function cleanCtas(raw: unknown): HomeCtas | undefined {
+  const o = obj(raw);
+  if (!o) return undefined;
+  const out: HomeCtas = {};
+  for (const id of HOME_CTA_IDS) {
+    const c = obj(o[id]);
+    if (!c) continue;
+    const label = cleanText(c.label, CTA_LABEL_MAX);
+    const href = c.link === "url" ? cleanCtaHref(c.href) : undefined;
+    const item = !href && isHomeItemKey(c.item) ? c.item : undefined;
+    const e: HomeCta = {
+      ...(label ? { label } : {}),
+      ...(href ? { link: "url" as const, href } : {}),
+      ...(item ? { item } : {}),
+      ...(c.hidden === true ? { hidden: true } : {}),
+    };
+    if (Object.keys(e).length) out[id] = e;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Replace (or, with null / nothing left, remove) one button's settings. */
+export function setCta(l: HomeLayout, id: HomeCtaId, cta: HomeCta | null): HomeLayout {
+  const next = clone(l);
+  const all = { ...(next.ctas ?? {}) };
+  delete all[id];
+  const cleaned = cta ? cleanCtas({ [id]: cta })?.[id] : undefined;
+  if (cleaned) all[id] = cleaned;
+  if (Object.keys(all).length) next.ctas = all; else delete next.ctas;
+  return next;
+}
+
+/** The tool a button opens when nobody changed it: its section's tool, or Sesje's own two. */
+export function ctaDefaultItem(l: HomeLayout, id: HomeCtaId): string | null {
+  if (id === "sessions.studio") return SESSIONS.studio.item;
+  if (id === "sessions.outdoor") return SESSIONS.outdoor.item;
+  return sectionItem(l, CTA_SECTION[id]);
+}
+
+/** The tool a button opens now (a custom link to a tool's route counts), or null. */
+export function ctaTargetItem(l: HomeLayout, id: HomeCtaId): string | null {
+  const c = l.ctas?.[id];
+  if (c?.link === "url" && c.href) return hrefTool(c.href);
+  return c?.item ?? ctaDefaultItem(l, id);
+}
+
+export type ResolvedCta = {
+  id: HomeCtaId;
+  href: string;
+  label: string;
+  /** The target tool's state for this viewer ("live" for a plain link). */
+  status: ItemStatus;
+  /** The target's item key ("url" for a link to no tool). */
+  key: string;
+  /** Admins only: customers are not offered the target — the button is not drawn for them. */
+  customerHidden?: boolean;
+  /** Edit mode only: hidden by the admin — drawn, marked, so it can be found and brought back. */
+  adminHidden?: boolean;
+};
+
+/**
+ * THE BUTTON RULE — what one button is for THIS viewer, or null (not drawn,
+ * and it leaves no gap): hidden by the admin, or its target a tool this
+ * viewer is not offered (`items` holds only what the viewer may see; an
+ * admin's copy marks the rest `customerHidden`). Text: the admin's own in
+ * this language, else the page's.
+ */
+export function resolveCta(l: HomeLayout, id: HomeCtaId, items: ItemStates, t: (key: string) => string, locale: string, editing = false): ResolvedCta | null {
+  const c = l.ctas?.[id];
+  if (c?.hidden && !editing) return null;
+  const label = ownText(c?.label, locale) ?? t(CTA_LABEL_KEY[id]);
+  const tool = ctaTargetItem(l, id);
+  const state = tool ? items[tool] : undefined;
+  if (tool && !state) return null;
+  const href = c?.link === "url" && c.href ? c.href : state?.href;
+  if (!href) return null;
+  return {
+    id, href, label, status: state?.status ?? "live", key: tool ?? "url",
+    ...(state?.customerHidden ? { customerHidden: true } : {}),
+    ...(c?.hidden ? { adminHidden: true } : {}),
+  };
+}
+
+/**
+ * A tile's state with its own link (carousel, Moda tools, before/after): the
+ * admin's address wins only on a tile that opens, and only when it does not
+ * lead into a tool this viewer is not offered (or one that does not run) —
+ * then the tile opens its own tool, as before.
+ */
+export function tileState<S extends { href: string; status: ItemStatus }>(state: S, href: string | undefined, items: ItemStates): S {
+  if (!href || state.status !== "live") return state;
+  const tool = hrefTool(href);
+  if (tool && items[tool]?.status !== "live") return state;
+  return { ...state, href };
 }

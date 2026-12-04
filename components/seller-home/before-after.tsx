@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MediaPair, MediaSrc } from "@/lib/seller-home-config";
@@ -20,8 +21,14 @@ import { IcePicture, type IceImage } from "./ice-slot-image";
  * horizontal swipe). The strip is `touch-action: none`; the rest of the frame
  * keeps the browser's own panning.
  *
- * It is NOT inside a link: dragging the divider must never navigate. The card
- * around it links from its caption only.
+ * It is NOT inside a link: dragging the divider must never navigate. The
+ * caption under it is the card's link (and the keyboard's way in). With
+ * `href` (04.12.2026) a plain CLICK on the picture opens the tool too — a
+ * click, not a gesture: a mouse press only starts dragging once it moves
+ * (DRAG_SLOP), a drag swallows the click that follows it, the handle's own
+ * strip and the range never navigate, and a swipe of the row fires no click
+ * at all (the browser cancels the pointer). No href (edit mode, a tool that
+ * does not run) = the picture only compares.
  *
  * Empty sides render the quiet brand placeholder, so the comparison works
  * (and can be tried) before any picture exists.
@@ -31,7 +38,7 @@ import { IcePicture, type IceImage } from "./ice-slot-image";
  * passed only when filled), the placeholder. Each fills the whole frame, so
  * the divider compares the two at the same place.
  */
-export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, after }: {
+export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, after, href }: {
   pair: MediaPair;
   /** CSS aspect-ratio of the frame ("1080/1080" — BEFORE_AFTER_SIZE). */
   ratio: string;
@@ -41,10 +48,17 @@ export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, afte
   /** The visual editor's picture for each half, when an admin assigned one. */
   before?: IceImage;
   after?: IceImage;
+  /** Where a click on the picture goes (the card's tool), or none. */
+  href?: string;
 }) {
   const [pos, setPos] = useState(50);
   const frame = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  /** A mouse press not yet a drag: where it began. */
+  const pressed = useRef<number | null>(null);
+  /** The last gesture moved the divider — its click must not navigate. */
+  const dragged = useRef(false);
+  const router = useRouter();
 
   const moveTo = (clientX: number) => {
     const box = frame.current?.getBoundingClientRect();
@@ -52,19 +66,40 @@ export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, afte
     setPos(Math.round(Math.min(100, Math.max(0, ((clientX - box.left) / box.width) * 100))));
   };
   const start = (e: PointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
+    // A press (button 0), or a press that just became a drag (a move: button -1).
+    if (e.type === "pointerdown" && e.button !== 0) return;
     dragging.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     moveTo(e.clientX);
     e.preventDefault();
   };
-  const move = (e: PointerEvent<HTMLElement>) => { if (dragging.current) moveTo(e.clientX); };
-  const stop = () => { dragging.current = false; };
+  const move = (e: PointerEvent<HTMLElement>) => {
+    if (pressed.current !== null && !dragging.current && Math.abs(e.clientX - pressed.current) > DRAG_SLOP) {
+      pressed.current = null;
+      start(e);
+    }
+    if (dragging.current) { dragged.current = true; moveTo(e.clientX); }
+  };
+  const stop = () => { dragging.current = false; pressed.current = null; };
+  const open = (e: MouseEvent<HTMLElement>) => {
+    const was = dragged.current;
+    dragged.current = false;
+    if (!href || was || e.defaultPrevented || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("[data-before-after-grip]")) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey) { window.open(href, "_blank", "noopener"); return; }
+    router.push(href);
+  };
 
   return (
-    <div ref={frame} className="group/ba relative isolate w-full cursor-ew-resize select-none overflow-hidden" style={{ aspectRatio: ratio }} data-before-after
-      onPointerDown={(e) => { if (e.pointerType === "mouse") start(e); }}
-      onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
+    <div ref={frame} className={cn("group/ba relative isolate w-full select-none overflow-hidden", href ? "cursor-pointer" : "cursor-ew-resize")}
+      style={{ aspectRatio: ratio }} data-before-after data-before-after-href={href || undefined}
+      onPointerDown={(e) => {
+        if (e.pointerType !== "mouse" || e.button !== 0) return;
+        dragged.current = false;
+        // With a link a press waits to become a drag; without one it drags at once (as always).
+        if (href) pressed.current = e.clientX; else start(e);
+      }}
+      onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onClick={open}>
       {/* AFTER — the full frame underneath. */}
       <div className="absolute inset-0">
         {pair.after.src
@@ -95,7 +130,7 @@ export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, afte
       <span aria-hidden data-before-after-grip
         className="absolute inset-y-0 z-30 w-11 -translate-x-1/2 cursor-ew-resize [touch-action:none]"
         style={{ left: `${pos}%` }}
-        onPointerDown={(e) => { if (e.pointerType !== "mouse") { e.stopPropagation(); start(e); } }}
+        onPointerDown={(e) => { e.stopPropagation(); dragged.current = true; start(e); }}
         onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} />
 
       <span className={cn(CAPTION, "left-2")}>{labels.before}</span>
@@ -143,5 +178,8 @@ function EmptyHalf({ tone, at, label, hint }: { tone: number; at: "left" | "righ
     </>
   );
 }
+
+/** How far (px) a mouse press travels before it is a drag, not a click. */
+const DRAG_SLOP = 4;
 
 const CAPTION = "pointer-events-none absolute bottom-2 z-10 rounded-md bg-black/55 px-1.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-white";

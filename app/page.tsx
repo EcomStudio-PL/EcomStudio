@@ -190,8 +190,8 @@ export default async function LandingPage({ searchParams }: {
       utmSource: typeof params.utm_source === "string" ? params.utm_source : null,
       refCode: typeof params.ref_code === "string" ? params.ref_code : null,
     });
-    // The site footer, dark like the page it closes whatever the theme.
-    const footer = <SiteFooter global={global} nav={nav} site={site} locale={locale} t={t} forceDark />;
+    // The site footer, in the visitor's theme like the page it closes.
+    const footer = <SiteFooter global={global} nav={nav} site={site} locale={locale} t={t} />;
     return (
       <LaunchPage
         social={site}

@@ -6,16 +6,20 @@ import type { ResolvedSlot } from "@/lib/server/media-slots";
 import { frameOf, isGifUrl, slotAlt, srcSetOf, type Frame } from "./ice-slot-image";
 
 /**
- * A /HOME PROMO BANNER'S BACKGROUND, THREE DEVICES (27.11.2026).
+ * A /HOME PROMO BANNER'S BACKGROUND, THREE DEVICES (27.11.2026; tablet 04.12.2026).
  *
  *   phone    < 768 px    the phone file (crop.m), else the desktop file
- *   tablet   768–1279    the tablet file (crop.t), else the desktop file
- *   desktop  ≥ 1280      the desktop file (crop)
+ *   tablet   768–1023    the tablet file (crop.t); else — in the default 5:4
+ *                        frame — the PHONE file (crop.m: a near-square file
+ *                        cut to 5:4, never the wide desktop one); else the
+ *                        desktop file. With the tablet shape "80:17" (crop.tr)
+ *                        an empty tablet slot takes the desktop file.
+ *   desktop  ≥ 1024      the desktop file (crop)
  *
  * The breakpoints are the banners' own (BANNER_BREAKPOINTS — Tailwind's md /
- * xl); every other picture of the page keeps 640 / 1024. A missing phone or
- * tablet file never leaves a hole: the desktop file is painted in that
- * device's frame, framed with the desktop crop.
+ * lg); every other picture of the page keeps its own. A missing device file
+ * never leaves a hole, and the frame is always that device's (object-fit:
+ * cover — cropped, never stretched).
  *
  * ONE FILE IS FETCHED. Pictures go through <picture>/<source media>, which the
  * browser resolves before it downloads anything; a clip's source is picked by
@@ -27,17 +31,23 @@ import { frameOf, isGifUrl, slotAlt, srcSetOf, type Frame } from "./ice-slot-ima
  */
 
 const PHONE_MAX = BANNER_BREAKPOINTS.tablet - 1;
+/** A banner whose tablet frame is the desktop's 80:17 (crop.tr). */
+export const tabletWide = (slot: Pick<ResolvedSlot, "crop">) => slot.crop?.tr === "80:17";
+/** The file a tablet paints when it has none of its own: the phone file in
+ *  the 5:4 frame, else nothing (= the desktop file). */
+export const tabletStandIn = (slot: Pick<ResolvedSlot, "crop" | "mobile">): string | null =>
+  !tabletWide(slot) && slot.mobile ? slot.mobile : null;
 const TABLET_MAX = BANNER_BREAKPOINTS.desktop - 1;
 
-/** The phone (max-md) and tablet (md…xl) frames of a picture. */
+/** The phone (max-md) and tablet (md…lg) frames of a picture. */
 const IMG_TIERS = cn(
   "max-md:![object-position:var(--bn-pos-p)] max-md:![transform-origin:var(--bn-pos-p)] max-md:![transform:var(--bn-tf-p)]",
-  "md:max-xl:![object-position:var(--bn-pos-t)] md:max-xl:![transform-origin:var(--bn-pos-t)] md:max-xl:![transform:var(--bn-tf-t)]",
+  "md:max-lg:![object-position:var(--bn-pos-t)] md:max-lg:![transform-origin:var(--bn-pos-t)] md:max-lg:![transform:var(--bn-tf-t)]",
 );
 /** …and of a clip: the zoom on its wrapper, the focal point on the <video>. */
 const CLIP_TIERS = cn(
   "max-md:![transform-origin:var(--bn-pos-p)] max-md:![transform:var(--bn-tf-p)] max-md:[&>video]:![object-position:var(--bn-pos-p)]",
-  "md:max-xl:![transform-origin:var(--bn-pos-t)] md:max-xl:![transform:var(--bn-tf-t)] md:max-xl:[&>video]:![object-position:var(--bn-pos-t)]",
+  "md:max-lg:![transform-origin:var(--bn-pos-t)] md:max-lg:![transform:var(--bn-tf-t)] md:max-lg:[&>video]:![object-position:var(--bn-pos-t)]",
 );
 
 const transformOf = (f: Frame) => (f.zoom > 1 ? `scale(${f.zoom})` : "none");
@@ -47,7 +57,8 @@ export function bannerFrames(slot: ResolvedSlot): { desktop: Frame; tablet: Fram
   const desktop = frameOf(slot.crop, slot.position);
   return {
     desktop,
-    tablet: slot.tablet ? frameOf(slot.crop?.t, slot.position) : desktop,
+    tablet: slot.tablet ? frameOf(slot.crop?.t, slot.position)
+      : tabletStandIn(slot) ? frameOf(slot.crop?.m, slot.position) : desktop,
     phone: slot.mobile ? frameOf(slot.crop?.m, slot.position) : desktop,
   };
 }
@@ -69,7 +80,7 @@ export function BannerMedia({ slot, locale, alt, label }: { slot: ResolvedSlot; 
     return (
       <span className={cn("absolute inset-0 block", CLIP_TIERS)} data-banner-clip
         style={{ ...(d.zoom > 1 ? { transform: `scale(${d.zoom})`, transformOrigin: d.position } : {}), ...tierVars(frames) }}>
-        <SlotVideo desktop={slot.desktop} tablet={slot.tablet} mobile={slot.mobile} poster={slot.poster}
+        <SlotVideo desktop={slot.desktop} tablet={slot.tablet ?? tabletStandIn(slot) ?? undefined} mobile={slot.mobile} poster={slot.poster}
           autoplay={slot.autoplay} muted={slot.muted} loop={slot.loop} controls={slot.controls}
           fit={fit} position={d.position} label={text || label || undefined}
           maxWidths={{ mobile: PHONE_MAX, tablet: TABLET_MAX }} />
@@ -103,7 +114,9 @@ export function BannerMedia({ slot, locale, alt, label }: { slot: ResolvedSlot; 
           never takes the tablet file. */}
       <source media={`(max-width: ${PHONE_MAX}px)`} srcSet={slot.mobile ? phoneSet ?? slot.mobile : desktopSet ?? slot.desktop}
         {...((slot.mobile ? phoneSet : desktopSet) ? { sizes: "100vw" } : {})} />
-      {slot.tablet && <source media={`(max-width: ${TABLET_MAX}px)`} srcSet={slot.tablet} />}
+      {slot.tablet
+        ? <source media={`(max-width: ${TABLET_MAX}px)`} srcSet={slot.tablet} />
+        : tabletStandIn(slot) && <source media={`(max-width: ${TABLET_MAX}px)`} srcSet={phoneSet ?? slot.mobile!} {...(phoneSet ? { sizes: "100vw" } : {})} />}
       {img}
     </picture>
   );

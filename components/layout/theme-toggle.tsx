@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
  * one you are in — there is nothing left to infer.
  *
  * "System" is deliberately not a third position: the product supports exactly
- * two themes, and `resolvedTheme` maps any legacy "system" preference onto
- * whichever one is actually showing.
+ * two themes; a legacy "system" preference is light (04.12.2026,
+ * ThemeColorSync stores it as such).
  */
 export function ThemeToggle({ size = "sm" }: {
   /** `md` is the 44px touch form the mobile drawer's bottom bar uses, so the

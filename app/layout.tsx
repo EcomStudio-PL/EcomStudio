@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import { ThemeProvider } from "next-themes";
+import { ThemeColorSync } from "@/components/layout/theme-color-sync";
 import { AppToaster } from "@/components/ui/toaster";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { getScopedDictionary } from "@/lib/i18n/server";
@@ -97,10 +98,10 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FFF8FD" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F1015" },
-  ],
+  // The theme is the visitor's choice, never the system's (04.12.2026): the
+  // bar starts light like the page, and ThemeColorSync repaints it for a
+  // visitor who chose dark.
+  themeColor: "#FFF8FD",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -124,7 +125,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Renders nothing. Cancels iOS Safari's pinch, which is the one part
             of the 1:1 lock the viewport meta cannot do — see the file. */}
         <ViewportLock />
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+        {/* LIGHT BY DEFAULT (04.12.2026): no saved choice → light; a saved
+            "light" / "dark" is kept; a legacy "system" or anything else → light
+            (`value` maps it to the light class before paint — next-themes'
+            own blocking script, no flash); the system's setting never
+            applies. A choice is saved only when the visitor makes one. */}
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} themes={["light", "dark"]}
+          value={{ light: "light", dark: "dark", system: "light" }}>
+          <ThemeColorSync />
           <I18nProvider locale={locale} dict={dict}>
             {/* One dialog for the whole site: `?auth=` opens sign-in, sign-up
                 or password recovery OVER the page the visitor is reading,

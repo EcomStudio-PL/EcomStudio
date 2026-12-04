@@ -3,11 +3,11 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  BEFORE_AFTER_SIZE, BANNER_FRAME, BANNER_PHONE_5_4, SECTION_COPY, SESSIONS, SHOWCASE, THUMBNAILS, TOOL_TILE,
+  BEFORE_AFTER_SIZE, BANNER_FRAME, BANNER_PHONE_5_4, BANNER_TABLET_WIDE, SECTION_COPY, SESSIONS, SHOWCASE, THUMBNAILS, TOOL_TILE,
   industryKey, ratioOf,
   type MediaSrc, type PromoBannerDef,
 } from "@/lib/seller-home-config";
-import { sectionItem } from "@/lib/home-layout";
+import { resolveCta, sectionItem, tileState, type ResolvedCta } from "@/lib/home-layout";
 import type { ItemStates } from "@/lib/seller-home-model";
 import type { SellerHomeData } from "@/lib/server/seller-home";
 import { BeforeAfter } from "./before-after";
@@ -15,7 +15,7 @@ import { homeSlot, iceImage, type HomeSlots, type IceImage } from "./ice-slot-im
 import { MediaSlot } from "./media-slot";
 import { BannerMedia } from "./banner-media";
 import { Rail } from "./rail";
-import { GalleryCta, SectionHead, StatusBadge, ToolLink, TryLink } from "./parts";
+import { GalleryCta, SectionHead, StatusBadge, ToolLink, TryLink, ctaMarks } from "./parts";
 import { EditFlags, flagged, gridTiles, pairCards, toolTiles, type GridTile } from "./home-view";
 import { FadeWindow } from "./fade-window";
 import { SQUARE_BREAKPOINTS, fadeMask, masonryCut, squareRows, type WindowRatio } from "./grid-window";
@@ -67,6 +67,8 @@ export function BeforeAfterRow({ data, t, home, locale }: { data: SellerHomeData
               <div className="relative overflow-hidden rounded-xl ring-1 ring-inset ring-[rgb(var(--glass-border)/0.14)]">
                 <EditFlags flags={card.flags} t={t} />
                 <BeforeAfter pair={card.media} ratio={ratioOf(BEFORE_AFTER_SIZE)} tone={i * 2}
+                  // The picture opens the card's tool on a click (never in „Edytuj stronę”, where a click edits).
+                  href={!data.editing && state.status === "live" ? state.href : undefined}
                   {...(before ? { before } : {})} {...(after ? { after } : {})}
                   sizes="(max-width: 639px) 76vw, (max-width: 1023px) 40vw, 20vw"
                   labels={{
@@ -117,12 +119,17 @@ export function bannerOverlay(ov: number | undefined): CSSProperties | undefined
  * PROMO BANNER — one reusable wide banner: a picture or a clip behind, and an
  * optional badge, short title, one-line subtitle and one button, centred.
  *
- * THREE DEVICES (27.11.2026), the banners' own breakpoints:
- *   desktop ≥ 1280   80 : 17 (2400 × 510)  — the desktop file;
- *   tablet 768–1279  80 : 17 (1600 × 340)  — its own file, else the desktop's;
+ * THREE DEVICES (27.11.2026; 04.12.2026), the banners' own breakpoints:
+ *   desktop ≥ 1024   80 : 17 (2400 × 510)  — the desktop file;
+ *   tablet 768–1023  5 : 4 (1350 × 1080) by default — its own file, else the
+ *                    phone file, else the desktop's, always in 5 : 4; or the
+ *                    desktop's 80 : 17 (1600 × 340) when the admin chose it;
  *   phone   < 768    1 : 1 or 5 : 4, as the admin chose — its own file, else
  *                    the desktop file (./banner-media.tsx).
- * The button is drawn only while its tool runs.
+ * In the 80 : 17 band the copy is FLUID (clamp() over container units — the
+ * frame is the container): it scales with the band and always fits its
+ * middle, in every language, nothing hidden or cut. The phone is unchanged.
+ * The button is drawn only while its target runs.
  *
  * With media the copy is white over a scrim whose strength the admin sets
  * (bannerOverlay); with none yet the banner is the old GrovBase banner — the
@@ -130,10 +137,14 @@ export function bannerOverlay(ov: number | undefined): CSSProperties | undefined
  * louder than a real picture would be. "Media" is the config's file OR the
  * picture / clip an admin assigned in the visual editor.
  */
-export function PromoBanner({ def, items, t, home, item }: {
+export function PromoBanner({ def, items, t, home, item, cta }: {
   def: PromoBannerDef; items: ItemStates; t: T; home?: HomeSlots;
-  /** The tool its button opens, as the layout says (default: the config's). */
+  /** The tool the banner presents, as the layout says (default: the config's). */
   item?: string | null;
+  /** Its button as the layout resolved it (lib/home-layout.ts resolveCta):
+   *  null = no button (hidden, or its target not offered); absent = the
+   *  config's button to the presented tool. */
+  cta?: ResolvedCta | null;
 }) {
   const tool = item === undefined ? def.item : item;
   const state = tool ? items[tool] : null;
@@ -141,18 +152,26 @@ export function PromoBanner({ def, items, t, home, item }: {
   // is not drawn at all — it would advertise something that is not there.
   if (tool && !state) return null;
   const live = state?.status === "live";
+  const button = cta !== undefined ? cta
+    : def.ctaKey && state ? { href: state.href, status: state.status, key: state.key, label: t(def.ctaKey) } : null;
+  const marks = button ? ctaMarks(button) : null;
   const assigned = def.media.src ? undefined : homeSlot(home, def.media.configKey);
   const hasMedia = Boolean(def.media.src) || Boolean(assigned);
   const title = def.titleKey ? t(def.titleKey) : null;
   const label = title ?? t("sellerHome.promo.label");
   const phone = assigned?.crop?.pr === "5:4" ? BANNER_PHONE_5_4 : BANNER_FRAME.phone;
+  // The tablet frame: 5:4, or the desktop's band when the admin chose it.
+  const wideTablet = assigned?.crop?.tr === "80:17";
+  const tablet = wideTablet ? BANNER_TABLET_WIDE : BANNER_FRAME.tablet;
+  /** Classes per device: the band's (fluid) from md on a wide tablet, else from lg. */
+  const fit = (roomy: string, bandMd: string, bandLg: string) => (wideTablet ? bandMd : cn(roomy, bandLg));
   return (
     <section className="relative" aria-label={label} data-promo={def.key}>
-      <div data-promo-frame className={cn(
-        "relative isolate aspect-[var(--ar-phone)] overflow-hidden rounded-2xl md:aspect-[var(--ar-tablet)] xl:aspect-[var(--ar-wide)]",
+      <div data-promo-frame data-promo-tablet={wideTablet ? "80:17" : "5:4"} className={cn(
+        "relative isolate aspect-[var(--ar-phone)] overflow-hidden rounded-2xl [container-type:inline-size] md:aspect-[var(--ar-tablet)] lg:aspect-[var(--ar-wide)]",
         !hasMedia && "border border-[rgb(var(--accent)/0.26)] bg-surface",
       )} style={{
-        "--ar-phone": ratioOf(phone), "--ar-tablet": ratioOf(BANNER_FRAME.tablet), "--ar-wide": ratioOf(BANNER_FRAME.wide),
+        "--ar-phone": ratioOf(phone), "--ar-tablet": ratioOf(tablet), "--ar-wide": ratioOf(BANNER_FRAME.wide),
       } as CSSProperties}>
         {hasMedia ? (
           <>
@@ -172,21 +191,25 @@ export function PromoBanner({ def, items, t, home, item }: {
             <span className="absolute inset-0 opacity-[0.5] [background-image:linear-gradient(rgb(var(--accent)/0.07)_1px,transparent_1px),linear-gradient(90deg,rgb(var(--accent)/0.07)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(60%_80%_at_50%_50%,black,transparent)]" />
             <span className="absolute bottom-2.5 right-3 text-[10px] tabular-nums text-faint">
               {t("sellerHome.slot.banner")} · <span className="md:hidden">{size(t, phone.width, phone.height)}</span>
-              <span className="max-md:hidden xl:hidden">{size(t, BANNER_FRAME.tablet.width, BANNER_FRAME.tablet.height)}</span>
-              <span className="max-xl:hidden">{size(t, BANNER_FRAME.wide.width, BANNER_FRAME.wide.height)}</span>
+              <span className="max-md:hidden lg:hidden">{size(t, tablet.width, tablet.height)}</span>
+              <span className="max-lg:hidden">{size(t, BANNER_FRAME.wide.width, BANNER_FRAME.wide.height)}</span>
             </span>
           </span>
         )}
         {/* The copy lets pointers through to the clip; only its button takes them.
-            On a tablet the banner is as wide as on a desktop but shorter: the
-            copy sits on one line per element there (md … xl). */}
+            A 5:4 tablet has room: larger copy. The 80:17 band (desktop, or a
+            tablet set to it) sizes everything from the band's own width. */}
         <div className={cn(
-          "pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center sm:gap-2.5 md:gap-1.5 xl:gap-2.5",
+          "pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center sm:gap-2.5",
+          fit("md:gap-3 md:px-10", "md:gap-[clamp(3px,0.85cqw,14px)] md:px-[5%]", "lg:gap-[clamp(3px,0.85cqw,14px)] lg:px-[5%]"),
           hasMedia ? "text-white" : "text-ink",
         )}>
           {def.badgeKey && (
             <span className={cn(
-              "rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] backdrop-blur-sm md:py-0.5 xl:py-1",
+              "rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] backdrop-blur-sm",
+              fit("md:px-3 md:text-[11.5px]",
+                "md:px-[clamp(7px,0.9cqw,14px)] md:py-[clamp(1px,0.3cqw,5px)] md:text-[clamp(8.5px,0.8cqw,12px)]",
+                "lg:px-[clamp(7px,0.9cqw,14px)] lg:py-[clamp(1px,0.3cqw,5px)] lg:text-[clamp(8.5px,0.8cqw,12px)]"),
               hasMedia
                 ? "bg-white/15 ring-1 ring-white/30"
                 : "bg-[rgb(var(--accent)/0.10)] text-accent-strong ring-1 ring-[rgb(var(--accent)/0.30)] dark:text-accent",
@@ -196,7 +219,10 @@ export function PromoBanner({ def, items, t, home, item }: {
           )}
           {title && (
             <h2 className={cn(
-              "max-w-[22ch] text-balance font-display text-[24px] font-bold uppercase leading-[1.02] tracking-[-0.01em] sm:text-[30px] md:max-w-[48ch] md:text-[22px] lg:text-[28px] xl:max-w-[22ch] xl:text-[36px]",
+              "max-w-[22ch] text-balance font-display text-[24px] font-bold uppercase leading-[1.02] tracking-[-0.01em] sm:text-[30px]",
+              fit("md:max-w-[20ch] md:text-[clamp(28px,4.6cqw,46px)]",
+                "md:max-w-[30ch] md:text-[clamp(15px,2.4cqw,40px)]",
+                "lg:max-w-[30ch] lg:text-[clamp(15px,2.4cqw,40px)]"),
               hasMedia
                 ? "drop-shadow-[0_2px_12px_rgb(0_0_0/0.25)]"
                 : "bg-[linear-gradient(100deg,rgb(var(--accent-glow)),rgb(var(--accent))_48%,rgb(var(--violet)))] bg-clip-text text-transparent",
@@ -205,21 +231,28 @@ export function PromoBanner({ def, items, t, home, item }: {
             </h2>
           )}
           {def.subKey && (
-            <p className={cn("max-w-[46ch] text-[13px] sm:text-[14px] md:max-w-[70ch] md:truncate md:text-[13px] xl:max-w-[46ch] xl:text-[14px]", hasMedia ? "text-white/85" : "font-medium text-muted")}>
+            <p className={cn("max-w-[46ch] text-balance text-[13px] sm:text-[14px]",
+              fit("md:max-w-[40ch] md:text-[clamp(15px,2cqw,19px)]",
+                "md:max-w-[64ch] md:text-[clamp(10.5px,1.05cqw,16px)] md:leading-snug",
+                "lg:max-w-[64ch] lg:text-[clamp(10.5px,1.05cqw,16px)] lg:leading-snug"),
+              hasMedia ? "text-white/85" : "font-medium text-muted")}>
               {t(def.subKey)}
             </p>
           )}
           {/* Not running: no button — the badge says why. */}
-          {state && !live && <StatusBadge status={state.status} t={t} className="mt-1 md:mt-0 xl:mt-1" />}
-          {def.ctaKey && live && state && (
-            <Link href={state.href} data-promo-cta={def.key}
-              className={cn(
-                "pointer-events-auto mt-1 inline-flex h-10 items-center gap-2 rounded-full px-5 text-[13.5px] font-semibold transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 md:mt-0.5 md:h-8 md:px-4 md:text-[12.5px] xl:mt-1 xl:h-10 xl:px-5 xl:text-[13.5px]",
+          {state && !live && <StatusBadge status={state.status} t={t} className="mt-1" />}
+          {button?.status === "live" && marks && (
+            <Link href={button.href} data-promo-cta={def.key} {...marks.attrs}
+              className={cn(marks.dim,
+                "pointer-events-auto mt-1 inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 text-[13.5px] font-semibold transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                fit("md:mt-2 md:h-11 md:px-6 md:text-[14.5px]",
+                  "md:mt-[clamp(0px,0.3cqw,6px)] md:h-[clamp(26px,3.1cqw,48px)] md:gap-[clamp(4px,0.5cqw,8px)] md:px-[clamp(12px,1.7cqw,28px)] md:text-[clamp(11px,1.05cqw,16px)]",
+                  "lg:mt-[clamp(0px,0.3cqw,6px)] lg:h-[clamp(26px,3.1cqw,48px)] lg:gap-[clamp(4px,0.5cqw,8px)] lg:px-[clamp(12px,1.7cqw,28px)] lg:text-[clamp(11px,1.05cqw,16px)]"),
                 hasMedia
                   ? "bg-white text-[rgb(32_22_45)] shadow-[0_10px_26px_-12px_rgb(0_0_0/0.6)]"
                   : "cta",
               )}>
-              {t(def.ctaKey)}
+              {button.label}
               <ArrowRight size={15} aria-hidden />
             </Link>
           )}
@@ -285,10 +318,11 @@ function FadeGallery({ tiles, label, cols, colCounts, window: frame, cta, sizes,
  * twelve of its results on the right fading into the panel, one button. No
  * heading, no paragraph — the pictures make the case.
  */
-export function Showcase({ data, t, home }: { data: SellerHomeData; t: T; home?: HomeSlots }) {
+export function Showcase({ data, t, home, locale = "pl" }: { data: SellerHomeData; t: T; home?: HomeSlots; locale?: string }) {
   const tool = sectionItem(data.layout, "showcase");
   const state = tool ? data.items[tool] : undefined;
   if (!state) return null;
+  const cta = resolveCta(data.layout, "showcase", data.items, t, locale, data.editing);
   const visual = SHOWCASE.visual;
   return (
     <section className="relative overflow-hidden rounded-3xl border border-[rgb(var(--glass-border)/0.16)] bg-[rgb(var(--surface)/0.62)] p-2 shadow-[0_24px_60px_-40px_rgb(var(--accent)/0.6)] sm:p-2.5"
@@ -303,7 +337,7 @@ export function Showcase({ data, t, home }: { data: SellerHomeData; t: T; home?:
         <FadeGallery tiles={tag(gridTiles("showcase", data), "showcase")} label={t("sellerHome.slot.result")}
           cols="columns-2 sm:columns-3" colCounts={{ base: 2, sm: 3, lg: 3 }} window={{ base: [2, 2.4], sm: [3, 2.7], lg: [3, 2.7] }}
           sizes="(max-width: 639px) 46vw, (max-width: 1023px) 31vw, 19vw" toneOffset={3} home={home} t={t}
-          cta={<GalleryCta state={state} label={t(SHOWCASE.ctaKey)} />} />
+          cta={cta ? <GalleryCta state={cta} label={cta.label} /> : null} />
       </div>
     </section>
   );
@@ -371,37 +405,42 @@ function SquareGallery({ tiles, label, cta, home, t }: {
   );
 }
 
-export function ThumbnailsSection({ data, t, home }: { data: SellerHomeData; t: T; home?: HomeSlots }) {
+export function ThumbnailsSection({ data, t, home, locale = "pl" }: { data: SellerHomeData; t: T; home?: HomeSlots; locale?: string }) {
   const tool = sectionItem(data.layout, "thumbnails");
   const state = tool ? data.items[tool] : undefined;
   // The section is its tool's: gone when the viewer may not see it.
   if (!state) return null;
+  // Its two buttons are independent (heading / under the gallery).
+  const head = resolveCta(data.layout, "thumbnails.head", data.items, t, locale, data.editing);
+  const below = resolveCta(data.layout, "thumbnails.gallery", data.items, t, locale, data.editing);
   return (
     <section className="relative" aria-labelledby="seller-thumbs-title" data-seller-thumbnails>
       <SectionHead id="seller-thumbs-title" title={t(THUMBNAILS.titleKey)} sub={t(THUMBNAILS.subKey)}
-        action={<TryLink state={state} label={t(THUMBNAILS.tryKey)} />} />
+        action={head ? <TryLink state={head} label={head.label} /> : undefined} />
       <SquareGallery tiles={tag(gridTiles("thumbnails", data), "thumbnails")} label={t("sellerHome.slot.thumbnail")} home={home} t={t}
-        cta={<GalleryCta state={state} label={t(THUMBNAILS.ctaKey)} />} />
+        cta={below ? <GalleryCta state={below} label={below.label} /> : null} />
     </section>
   );
 }
 
 /* ── 8. Sesje produktowe ──────────────────────────────────────────────────*/
 
-export function SessionsSection({ data, t, home }: { data: SellerHomeData; t: T; home?: HomeSlots }) {
+export function SessionsSection({ data, t, home, locale = "pl" }: { data: SellerHomeData; t: T; home?: HomeSlots; locale?: string }) {
   const items = data.items;
   const studio = items[SESSIONS.studio.item];
   const outdoor = items[SESSIONS.outdoor.item];
   // Both tools out of this viewer's reach: the section has nothing to open.
   if (!studio && !outdoor) return null;
-  const button = (state: typeof studio, labelKey: string, primary: boolean) => {
-    // A tool this viewer may not see is not drawn, not even greyed out.
+  const button = (state: ResolvedCta | null, primary: boolean) => {
+    // A button hidden, or whose tool this viewer may not see, is not drawn,
+    // not even greyed out.
     if (!state) return null;
-    const label = t(labelKey);
-    if (state?.status === "live") {
+    const label = state.label;
+    const m = ctaMarks(state);
+    if (state.status === "live") {
       return (
-        <Link href={state.href} data-session-cta={state.key}
-          className={cn(
+        <Link href={state.href} data-session-cta={state.key} {...m.attrs}
+          className={cn(m.dim,
             "inline-flex h-9 items-center justify-center rounded-full px-4 text-[13px] font-semibold transition-colors",
             primary
               ? "cta [--accent:var(--accent-strong)]"
@@ -431,8 +470,8 @@ export function SessionsSection({ data, t, home }: { data: SellerHomeData; t: T;
           <p className="mt-0.5 text-[12px] text-muted sm:text-[12.5px]">{t(SESSIONS.subKey)}</p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          {button(studio, SESSIONS.studio.labelKey, true)}
-          {button(outdoor, SESSIONS.outdoor.labelKey, false)}
+          {button(resolveCta(data.layout, "sessions.studio", items, t, locale, data.editing), true)}
+          {button(resolveCta(data.layout, "sessions.outdoor", items, t, locale, data.editing), false)}
         </div>
       </div>
       <div className="relative">

@@ -112,8 +112,11 @@ field("e-mail, read-only", /<Input id="email" value=\{email\} disabled readOnly 
 field("company / invoice data (BillingProfileForm)", /<BillingProfileForm workspaceId=\{workspace\.id\} billing=\{billing\} \/>/.test(page));
 field("branding (BrandingForm)", /<BrandingForm workspaceId=\{workspace\.id\}/.test(page));
 field("language", /<Select id="locale"/.test(forms) && /LOCALES\.map/.test(forms));
-field("theme — light, dark AND system", /<Select id="theme"/.test(forms)
-  && ["light", "dark", "system"].every((m) => forms.includes(`<option value="${m}">{t("settings.themes.${m}")}</option>`)));
+// 04.12.2026 (homepage polish): light is the default theme and "system" is no
+// longer offered (OS changes have no effect; a stored "system" reads as light).
+field("theme — light and dark, no system", /<Select id="theme"/.test(forms)
+  && ["light", "dark"].every((m) => forms.includes(`<option value="${m}">{t("settings.themes.${m}")}</option>`))
+  && !forms.includes(`<option value="system">`));
 field("trusted devices", /<TrustedDevices devices=\{devices\} \/>/.test(page));
 // 03.12.2026 (pre-launch): GrovNews is a free blog — no subscription card in Ustawienia.
 field("no GrovNews subscription card any more", !/<Card id="grovnews"/.test(page) && !/GrovNewsBillingCard/.test(page));

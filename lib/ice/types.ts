@@ -16,6 +16,10 @@ export type IceCrop = { x: number; y: number; zoom: number };
 /** A /home banner's phone frame: square (default) or 5:4 (27.11.2026). */
 export type IcePhoneRatio = "1:1" | "5:4";
 export const ICE_PHONE_RATIOS: readonly IcePhoneRatio[] = ["1:1", "5:4"];
+/** A /home banner's tablet frame (768–1023 px): 5:4 (default, 1350 × 1080)
+ *  or the desktop's 80:17 (1600 × 340) — 04.12.2026. */
+export type IceTabletRatio = "5:4" | "80:17";
+export const ICE_TABLET_RATIOS: readonly IceTabletRatio[] = ["5:4", "80:17"];
 
 /**
  * Everything the editor frames on a slot, stored in media_slots.crop (0141,
@@ -24,10 +28,11 @@ export const ICE_PHONE_RATIOS: readonly IcePhoneRatio[] = ["1:1", "5:4"];
  *   m         the phone file's frame (only with a phone file);
  *   t         the tablet file's frame (only with a tablet file — banners);
  *   pr        a banner's phone shape (absent = 1:1);
+ *   tr        a banner's tablet shape (absent = 5:4; "80:17" = the desktop's);
  *   ov        a banner's background dimming, 0–100 % of the shipped
  *             gradient (absent = 100, the banner as it always was).
  */
-export type IceFrame = IceCrop & { m?: IceCrop; t?: IceCrop; pr?: IcePhoneRatio; ov?: number };
+export type IceFrame = IceCrop & { m?: IceCrop; t?: IceCrop; pr?: IcePhoneRatio; tr?: IceTabletRatio; ov?: number };
 
 /** How a slot is framed on the page. */
 export type IceSlotSpec = {

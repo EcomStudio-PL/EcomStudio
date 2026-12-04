@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import {
-  gridMedia, ownText, pairMedia, refSlotKey,
+  gridMedia, ownText, pairMedia, refSlotKey, tileState,
   type GridListKey, type HomeToolEntry, type ToolListKey,
 } from "@/lib/home-layout";
 import type { Industry, MediaPair, MediaSrc } from "@/lib/seller-home-config";
@@ -70,8 +70,9 @@ export function toolTiles(list: ToolListKey, data: SellerHomeData, t: T, locale:
     if (e.hidden && !data.editing) return [];
     const base = data.items[e.item];
     if (!base) return [];
-    // The admin's own link wins only on a tool that opens at all.
-    const state = e.href && base.status === "live" ? { ...base, href: e.href } : base;
+    // The admin's own link wins only on a tool that opens at all, and never
+    // into a tool this viewer is not offered (tileState).
+    const state = tileState(base, e.href, data.items);
     return [{
       id: e.id,
       item: e.item,
@@ -91,8 +92,9 @@ export type PairCard = {
 export function pairCards(data: SellerHomeData, t: T, locale: string): PairCard[] {
   return data.layout.beforeAfter.flatMap((e) => {
     if (e.hidden && !data.editing) return [];
-    const state = data.items[e.item];
-    if (!state) return [];
+    const own = data.items[e.item];
+    if (!own) return [];
+    const state = tileState(own, e.href, data.items);
     return [{
       id: e.id, n: e.n, key: `ba${e.n}`, item: e.item, state, industry: e.industry, media: pairMedia(e.n),
       name: ownText(e.name, locale) ?? (e.from ? t(`sellerHome.tool.${e.from}.name`) : toolLabel(e.item, t)),

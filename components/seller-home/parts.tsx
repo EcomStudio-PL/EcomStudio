@@ -2,6 +2,24 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { statusBadge, type ItemState, type ItemStatus } from "@/lib/seller-home-model";
+import type { ResolvedCta } from "@/lib/home-layout";
+
+/** What a button needs: where it goes and whether its target runs. A tool's
+ *  ItemState is one; so is a resolved page button (lib/home-layout.ts). */
+export type CtaTarget = Pick<ItemState, "href" | "status" | "key"> & Partial<Pick<ResolvedCta, "id" | "customerHidden" | "adminHidden">>;
+
+/**
+ * A page button's editor handle (`data-home-cta`) and, in „Edytuj stronę”,
+ * why a customer would not see it (`data-home-cta-off`: hidden by the admin,
+ * or its target tool hidden for customers) — drawn dimmed, never for a customer.
+ */
+export function ctaMarks(c: CtaTarget): { attrs: Record<string, string>; dim?: string } {
+  const off = c.adminHidden ? "item" : c.customerHidden ? "tool" : null;
+  return {
+    attrs: { ...(c.id ? { "data-home-cta": c.id } : {}), ...(off ? { "data-home-cta-off": off } : {}) },
+    ...(off ? { dim: "opacity-55 saturate-50 outline-dashed outline-1 outline-offset-2 outline-[rgb(var(--accent)/0.7)]" } : {}),
+  };
+}
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -69,11 +87,12 @@ export function SectionHead({ id, title, sub, action, className }: {
 }
 
 /** The quiet "Wypróbuj →" on the right of a heading — only for a live tool. */
-export function TryLink({ state, label }: { state: ItemState | null | undefined; label: string }) {
+export function TryLink({ state, label }: { state: CtaTarget | null | undefined; label: string }) {
   if (state?.status !== "live") return null;
+  const m = ctaMarks(state);
   return (
-    <Link href={state.href} data-try={state.key}
-      className="cta inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold [--accent:var(--accent-strong)]">
+    <Link href={state.href} data-try={state.key} {...m.attrs}
+      className={cn("cta inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold [--accent:var(--accent-strong)]", m.dim)}>
       {label}
       <ArrowRight size={13} aria-hidden />
     </Link>
@@ -81,11 +100,12 @@ export function TryLink({ state, label }: { state: ItemState | null | undefined;
 }
 
 /** A centred primary button over a faded gallery bottom — live tools only. */
-export function GalleryCta({ state, label }: { state: ItemState | null | undefined; label: string }) {
+export function GalleryCta({ state, label }: { state: CtaTarget | null | undefined; label: string }) {
   if (state?.status !== "live") return null;
+  const m = ctaMarks(state);
   return (
-    <Link href={state.href} data-gallery-cta={state.key}
-      className="cta inline-flex h-10 items-center gap-2 rounded-full px-6 text-[13.5px] font-semibold shadow-[0_12px_30px_-12px_rgb(var(--accent)/0.85)] [--accent:var(--accent-strong)]">
+    <Link href={state.href} data-gallery-cta={state.key} {...m.attrs}
+      className={cn("cta inline-flex h-10 items-center gap-2 rounded-full px-6 text-[13.5px] font-semibold shadow-[0_12px_30px_-12px_rgb(var(--accent)/0.85)] [--accent:var(--accent-strong)]", m.dim)}>
       {label}
       <ArrowRight size={15} aria-hidden />
     </Link>

@@ -4,8 +4,8 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { notify } from "@/lib/notify";
 import {
-  GRID_LISTS, HOME_LOCALES, LIST_SECTION, NAME_MAX, SECTION_TOOL, SUB_MAX,
-  addEntry, cleanHref, cleanText, entriesOf, gridSlotKey, isHomeSectionId, layoutKey, moveEntry, moveSection,
+  CTA_HREF_MAX, CTA_LABEL_KEY, CTA_LABEL_MAX, CTA_SECTION, GRID_LISTS, HISTORICAL_ITEMS, HOME_CTA_IDS, HOME_LOCALES, LIST_SECTION, NAME_MAX, SECTION_TOOL, SUB_MAX,
+  addEntry, cleanCtaHref, ctaDefaultItem, hrefTool, setCta, type HomeCtaId, cleanHref, cleanText, entriesOf, gridSlotKey, isHomeSectionId, layoutKey, moveEntry, moveSection,
   refSlotKey, removeEntry, sectionItem, setEntryHidden, setSectionHidden, setSectionItem, updateEntry,
   type GridListKey, type HomeLayout, type HomeListKey, type HomeLocale, type HomePairEntry, type HomeSectionId,
   type HomeText, type HomeToolEntry, type ListEntry,
@@ -141,6 +141,8 @@ export function useHomeLayoutStore(transport: IceTransport, t: T, enabled: boole
 
 export type LayoutView =
   | { at: "sections" }
+  | { at: "ctas"; section?: HomeSectionId }
+  | { at: "cta"; id: HomeCtaId; section?: HomeSectionId }
   | { at: "list"; list: HomeListKey }
   | { at: "item"; list: HomeListKey; id: string };
 
@@ -169,6 +171,22 @@ function mediaUid(k: HomeListKey, e: ListEntry): string | null {
   if (k === "beforeAfter") return `m:pair:${(e as HomePairEntry).n}`;
   return null;
 }
+
+/** Whether customers are offered each tool — the map edit mode draws on the
+ *  page (SellerHomeView, data-home-tool-visibility); null = not known. */
+function customerToolMap(): Record<string, boolean> | null {
+  if (typeof document === "undefined") return null;
+  const raw = document.querySelector("[data-home-tool-visibility]")?.getAttribute("data-home-tool-visibility");
+  try {
+    return raw ? JSON.parse(raw) as Record<string, boolean> : null;
+  } catch {
+    return null;
+  }
+}
+const hiddenForCustomers = (item: string | null | undefined): boolean => {
+  const m = item ? customerToolMap() : null;
+  return Boolean(item && m && m[item] === false);
+};
 
 /** Does the page show this item flagged „Narzędzie ukryte”? (edit mode marks it) */
 const toolHiddenOnPage = (k: HomeListKey, id: string) =>
@@ -277,11 +295,15 @@ export function LayoutPanel({ ctx, store, view, onView, onOpenUid, onTexts, onCl
   const { t } = ctx;
   const layout = store.state?.layout ?? null;
   const title = view.at === "sections" ? t("ice.layout.title")
-    : t("ice.layout.listTitle", { section: t(`ice.sec.${LIST_SECTION[view.list]}`) });
+    : view.at === "ctas" ? t("ice.cta.title")
+      : view.at === "cta" ? t("ice.cta.formTitle", { name: t(`ice.cta.n.${view.id}`) })
+        : t("ice.layout.listTitle", { section: t(`ice.sec.${LIST_SECTION[view.list]}`) });
+  const back = (): LayoutView => (view.at === "item" ? { at: "list", list: view.list }
+    : view.at === "cta" ? { at: "ctas", ...(view.section ? { section: view.section } : {}) } : { at: "sections" });
   const head = (
     <div className={s.row}>
       {view.at !== "sections" && (
-        <Btn small kind="ghost" onClick={() => onView(view.at === "item" ? { at: "list", list: view.list } : { at: "sections" })}>
+        <Btn small kind="ghost" onClick={() => onView(back())}>
           ← {t("ice.layout.back")}
         </Btn>
       )}
@@ -289,6 +311,7 @@ export function LayoutPanel({ ctx, store, view, onView, onOpenUid, onTexts, onCl
         ↶ {t("ice.layout.undo")}
       </Btn>
       <PreviewToggle t={t} />
+      {view.at === "sections" && <Btn small onClick={() => onView({ at: "ctas" })} data-layout-ctas="">{t("ice.cta.open")}</Btn>}
     </div>
   );
   return (
@@ -297,6 +320,11 @@ export function LayoutPanel({ ctx, store, view, onView, onOpenUid, onTexts, onCl
       {store.error && <p className={s.error}>{store.error}</p>}
       {!layout && !store.error && <p className={s.meta}>{t("ice.loading")}</p>}
       {layout && view.at === "sections" && <SectionsView ctx={ctx} store={store} layout={layout} onView={onView} onTexts={onTexts} />}
+      {layout && view.at === "ctas" && <CtaListView ctx={ctx} store={store} layout={layout} section={view.section} onView={onView} />}
+      {layout && view.at === "cta" && (
+        <CtaForm key={view.id} ctx={ctx} store={store} layout={layout} id={view.id}
+          onDone={() => onView({ at: "ctas", ...(view.section ? { section: view.section } : {}) })} />
+      )}
       {layout && view.at === "list" && <ListView ctx={ctx} store={store} layout={layout} list={view.list} onView={onView} />}
       {layout && view.at === "item" && (
         <ItemForm key={`${view.list}:${view.id}`} ctx={ctx} store={store} layout={layout} list={view.list} id={view.id}
@@ -377,6 +405,9 @@ function SectionsView({ ctx, store, layout, onView, onTexts }: {
                   {t("ice.layout.visible")}
                 </label>
                 {list && <Btn small onClick={() => onView({ at: "list", list })}>{t("ice.layout.items", { n: entriesOf(layout, list).length })}</Btn>}
+                {HOME_CTA_IDS.some((c) => CTA_SECTION[c] === sec.id) && (
+                  <Btn small onClick={() => onView({ at: "ctas", section: sec.id })} data-layout-section-ctas={sec.id}>{t("ice.cta.open")}</Btn>
+                )}
                 {sec.id !== "campaign" && <Btn small kind="ghost" onClick={() => onTexts(name)}>{t("ice.layout.texts")}</Btn>}
               </span>
             </li>
@@ -541,7 +572,7 @@ function ItemForm({ ctx, store, layout, list, id, onOpenUid, onDone }: {
   const [hidden, setHidden] = useState(Boolean(entry?.hidden));
   const [name, setName] = useState<TextDraft>(draftText(tool?.name));
   const [sub, setSub] = useState<TextDraft>(draftText(isToolList(list) ? (entry as HomeToolEntry | null)?.sub : undefined));
-  const [href, setHref] = useState(isToolList(list) ? (entry as HomeToolEntry | null)?.href ?? "" : "");
+  const [href, setHref] = useState(isToolList(list) || list === "beforeAfter" ? (entry as HomeToolEntry | HomePairEntry | null)?.href ?? "" : "");
   const [loc, setLoc] = useState<HomeLocale>(ctx.locale as HomeLocale);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -582,7 +613,7 @@ function ItemForm({ ctx, store, layout, list, id, onOpenUid, onDone }: {
         const c = cur as HomePairEntry;
         next = {
           id, item, industry: industry as HomePairEntry["industry"], n: c.n, ...(hidden ? { hidden: true } : {}), ...(n ? { name: n } : {}),
-          ...(c.from && c.item === item ? { from: c.from } : {}),
+          ...(link ? { href: link } : {}), ...(c.from && c.item === item ? { from: c.from } : {}),
         };
       } else {
         next = { ...cur, ...(hidden ? { hidden: true } : {}) } as ListEntry;
@@ -609,6 +640,7 @@ function ItemForm({ ctx, store, layout, list, id, onOpenUid, onDone }: {
           <label className={s.label} htmlFor="layout-tool">{t("ice.layout.form.tool")}</label>
           <ToolSelect id="layout-tool" t={t} value={item} taken={taken} onChange={setItem} />
           <span className={s.meta}>{t("ice.layout.form.toolNote")}</span>
+          {hiddenForCustomers(item) && <span className={s.error} data-layout-tool-hidden="">{t("ice.cta.toolHiddenTile")}</span>}
         </div>
       )}
       {list === "beforeAfter" && (
@@ -631,7 +663,7 @@ function ItemForm({ ctx, store, layout, list, id, onOpenUid, onDone }: {
       {tool && !from && textField(list === "beforeAfter" ? t("ice.layout.form.caption") : t("ice.layout.form.name"),
         t("ice.layout.form.nameHint", { name: toolLabel(item, t) }), name, setName, NAME_MAX)}
       {tool && !from && isToolList(list) && textField(t("ice.layout.form.sub"), `${t("ice.layout.form.subHint")} ${toolLine(item, t)}`.trim(), sub, setSub, SUB_MAX)}
-      {isToolList(list) && (
+      {(isToolList(list) || list === "beforeAfter") && (
         <div className={s.field}>
           <label className={s.label} htmlFor="layout-href">{t("ice.layout.form.href")}</label>
           <input id="layout-href" className={s.input} value={href} maxLength={200} placeholder="/…" onChange={(e) => setHref(e.target.value)} />
@@ -666,6 +698,167 @@ function ItemForm({ ctx, store, layout, list, id, onOpenUid, onDone }: {
       {problem && <p className={s.error}>{problem}</p>}
       <div className={s.row}>
         <Btn kind="primary" disabled={store.busy} onClick={() => void save()}>{t("ice.layout.form.save")}</Btn>
+      </div>
+    </div>
+  );
+}
+
+/* ── the page's buttons (CTA), 04.12.2026 ─────────────────────────────── */
+
+/** Every tool a button can open, searchable: current ones first, then the
+ *  historical ones, each with its customer visibility as the page knows it. */
+function ToolPicker({ value, onChange, t, id }: { value: string; onChange: (v: string) => void; t: T; id: string }) {
+  const [q, setQ] = useState("");
+  const map = customerToolMap();
+  const keys = [...CATALOG_ITEMS.map((c) => c.key), ...CATEGORIES.map((c) => `cat:${c.key}`)];
+  const label = (k: string) => [
+    toolLabel(k, t),
+    HISTORICAL_ITEMS.has(k) ? t("ice.cta.historical") : null,
+    map && map[k] === false ? t("ice.cta.hiddenTool") : null,
+  ].filter(Boolean).join(" · ");
+  const query = q.trim().toLowerCase();
+  const shown = keys.filter((k) => k === value || !query || `${label(k)} ${k}`.toLowerCase().includes(query));
+  const opt = (k: string) => <option key={k} value={k}>{label(k)}</option>;
+  return (
+    <>
+      <input type="search" className={s.input} value={q} placeholder={t("ice.cta.search")} aria-label={t("ice.cta.search")}
+        onChange={(e) => setQ(e.target.value)} data-cta-search="" />
+      <select id={id} className={s.input} value={value} onChange={(e) => onChange(e.target.value)} data-cta-tool="">
+        <optgroup label={t("ice.cta.current")}>{shown.filter((k) => !HISTORICAL_ITEMS.has(k)).map(opt)}</optgroup>
+        {shown.some((k) => HISTORICAL_ITEMS.has(k)) && <optgroup label={t("ice.cta.historicalGroup")}>{shown.filter((k) => HISTORICAL_ITEMS.has(k)).map(opt)}</optgroup>}
+      </select>
+    </>
+  );
+}
+
+/** What a button opens, in words: a tool's name or the address. */
+function ctaTargetText(layout: HomeLayout, id: HomeCtaId, t: T): string {
+  const c = layout.ctas?.[id];
+  if (c?.link === "url" && c.href) return c.href;
+  const item = c?.item ?? ctaDefaultItem(layout, id);
+  return item ? toolLabel(item, t) : "—";
+}
+
+function CtaListView({ ctx, store, layout, section, onView }: {
+  ctx: EditorCtx; store: HomeLayoutStore; layout: HomeLayout; section?: HomeSectionId; onView: (v: LayoutView) => void;
+}) {
+  const { t } = ctx;
+  const ids = HOME_CTA_IDS.filter((id) => !section || CTA_SECTION[id] === section);
+  return (
+    <>
+      <p className={s.meta}>{t("ice.cta.sub")}</p>
+      <ol className={s.list} aria-label={t("ice.cta.title")} data-layout-cta-list="">
+        {ids.map((id) => {
+          const c = layout.ctas?.[id];
+          const own = c?.label?.[ctx.locale as HomeLocale];
+          const target = c?.link === "url" && c.href ? hrefTool(c.href) : c?.item ?? ctaDefaultItem(layout, id);
+          const toolOff = hiddenForCustomers(target);
+          return (
+            <li key={id} className={cls(s.galleryRow, s.layoutRow)} data-layout-cta={id}>
+              <span className={s.bulkInfo} style={{ gridColumn: "span 2" }}>
+                <span className={s.tileName} style={{ opacity: c?.hidden ? 0.6 : 1 }}>
+                  {t(`ice.cta.n.${id}`)} · „{own ?? t(CTA_LABEL_KEY[id])}”
+                </span>
+                <span className={s.row}>
+                  <span className={s.meta}>{t("ice.cta.target", { target: ctaTargetText(layout, id, t) })}</span>
+                  {c?.hidden && <span className={cls(s.chip, s.bulkChipWarn)}>{t("ice.cta.hiddenChip")}</span>}
+                  {toolOff && <span className={cls(s.chip, s.bulkChipWarn)}>{t("ice.layout.toolHiddenChip")}</span>}
+                  {c?.link === "url" && <span className={s.chip}>{t("ice.cta.customLink")}</span>}
+                  {c?.label && <span className={s.chip}>{t("ice.cta.customText")}</span>}
+                  {layout.sections.find((x) => x.id === CTA_SECTION[id])?.hidden && <span className={s.chip}>{t("ice.cta.sectionHidden")}</span>}
+                </span>
+              </span>
+              <span className={s.bulkTools}>
+                <label className={s.check} data-layout-cta-visible={id}>
+                  <input type="checkbox" checked={!c?.hidden} disabled={store.busy}
+                    onChange={(e) => void store.apply((l) => setCta(l, id, { ...(l.ctas?.[id] ?? {}), hidden: !e.target.checked }), t("ice.cta.saved"))} />
+                  {t("ice.cta.visible")}
+                </label>
+                <Btn small onClick={() => onView({ at: "cta", id, ...(section ? { section } : {}) })}>{t("ice.layout.edit")}</Btn>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+function CtaForm({ ctx, store, layout, id, onDone }: {
+  ctx: EditorCtx; store: HomeLayoutStore; layout: HomeLayout; id: HomeCtaId; onDone: () => void;
+}) {
+  const { t } = ctx;
+  const c = layout.ctas?.[id];
+  const fallback = ctaDefaultItem(layout, id) ?? "generator";
+  const [label, setLabel] = useState<TextDraft>(draftText(c?.label));
+  const [mode, setMode] = useState<"tool" | "url">(c?.link === "url" ? "url" : "tool");
+  const [item, setItem] = useState(c?.item ?? fallback);
+  const [href, setHref] = useState(c?.href ?? "");
+  const [hidden, setHidden] = useState(Boolean(c?.hidden));
+  const [loc, setLoc] = useState<HomeLocale>(ctx.locale as HomeLocale);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const cleanUrl = href.trim() ? cleanCtaHref(href) : undefined;
+  const target = mode === "url" ? (cleanUrl ? hrefTool(cleanUrl) : null) : item;
+  const toolOff = hiddenForCustomers(target);
+
+  const save = async () => {
+    setProblem(null);
+    const text = checkedText(label, CTA_LABEL_MAX);
+    if (text === "bad") return setProblem(t("ice.cta.badText"));
+    if (mode === "url" && !cleanUrl) return setProblem(t("ice.cta.badUrl"));
+    const out = await store.apply((l) => setCta(l, id, {
+      ...(text ? { label: text } : {}),
+      ...(mode === "url" ? { link: "url" as const, href: cleanUrl } : item !== ctaDefaultItem(l, id) ? { item } : {}),
+      ...(hidden ? { hidden: true } : {}),
+    }), t("ice.cta.saved"));
+    if (out) onDone();
+  };
+  const reset = async () => {
+    const out = await store.apply((l) => (l.ctas?.[id] ? setCta(l, id, null) : null), t("ice.cta.resetDone"));
+    if (out) onDone();
+  };
+
+  return (
+    <div data-layout-cta-form={id} style={{ display: "grid", gap: 16 }}>
+      <div className={s.field}>
+        <span className={s.between}><span className={s.label}>{t("ice.cta.text")}</span><span className={s.meta}>{label[loc].length}/{CTA_LABEL_MAX}</span></span>
+        <LocaleTabs value={loc as IceLocale} onChange={(l) => setLoc(l as HomeLocale)} marked={new Set(HOME_LOCALES.filter((l) => label[l].trim()) as IceLocale[])} t={t} />
+        <input className={s.input} value={label[loc]} maxLength={CTA_LABEL_MAX} lang={loc} placeholder={t(CTA_LABEL_KEY[id])}
+          onChange={(e) => setLabel({ ...label, [loc]: e.target.value })} data-cta-label="" />
+        <span className={s.meta}>{t("ice.cta.textHint", { text: t(CTA_LABEL_KEY[id]) })}</span>
+      </div>
+      <div className={s.field}>
+        <span className={s.label}>{t("ice.cta.link")}</span>
+        <div className={s.row} role="radiogroup" aria-label={t("ice.cta.link")}>
+          <label className={s.check}><input type="radio" name={`cta-mode-${id}`} checked={mode === "tool"} onChange={() => setMode("tool")} data-cta-mode="tool" />{t("ice.cta.linkTool")}</label>
+          <label className={s.check}><input type="radio" name={`cta-mode-${id}`} checked={mode === "url"} onChange={() => setMode("url")} data-cta-mode="url" />{t("ice.cta.linkUrl")}</label>
+        </div>
+        {mode === "tool" ? (
+          <>
+            <ToolPicker id={`cta-tool-${id}`} t={t} value={item} onChange={setItem} />
+            <span className={s.meta}>{t("ice.cta.toolHint", { name: toolLabel(fallback, t) })}</span>
+          </>
+        ) : (
+          <>
+            <input className={s.input} value={href} maxLength={CTA_HREF_MAX} placeholder="/… · https://…" inputMode="url"
+              onChange={(e) => setHref(e.target.value)} data-cta-href="" aria-invalid={Boolean(href.trim() && !cleanUrl)} />
+            <span className={s.meta}>{t("ice.cta.urlHint")}</span>
+            {href.trim() && !cleanUrl && <span className={s.error}>{t("ice.cta.badUrl")}</span>}
+            {target && <span className={s.meta} data-cta-url-tool={target}>{t("ice.cta.urlTool", { name: toolLabel(target, t) })}</span>}
+          </>
+        )}
+        {toolOff && <p className={s.error} data-cta-tool-hidden="">{t("ice.cta.hiddenWarn")}</p>}
+      </div>
+      <label className={s.check}>
+        <input type="checkbox" checked={!hidden} onChange={(e) => setHidden(!e.target.checked)} data-cta-visible="" />
+        {t("ice.cta.visible")}
+      </label>
+      <p className={s.meta}>{t("ice.cta.visibleHint")}</p>
+      {problem && <p className={s.error}>{problem}</p>}
+      <div className={s.row}>
+        <Btn kind="primary" disabled={store.busy} onClick={() => void save()}>{t("ice.layout.form.save")}</Btn>
+        <Btn kind="ghost" disabled={store.busy || !c} onClick={() => void reset()} data-cta-reset="">{t("ice.cta.reset")}</Btn>
       </div>
     </div>
   );

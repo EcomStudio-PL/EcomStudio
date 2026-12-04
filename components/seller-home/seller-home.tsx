@@ -5,7 +5,7 @@ import { makeT } from "@/lib/i18n/t";
 import { loadSellerHome, type SellerHomeData } from "@/lib/server/seller-home";
 import { defaultUploadTool } from "@/lib/seller-home-model";
 import { PROMO_BANNERS } from "@/lib/seller-home-config";
-import { sectionItem, type HomeSectionId } from "@/lib/home-layout";
+import { resolveCta, sectionItem, type HomeSectionId } from "@/lib/home-layout";
 import { DashboardBanner } from "@/components/dashboard/banner";
 import { ToolCarousel } from "./tool-carousel";
 import { UploadTile } from "./upload-tile";
@@ -89,13 +89,13 @@ export function SellerHomeView({ data, t, locale }: {
     campaign: () => (data.banners.length > 0
       ? <div className="relative"><DashboardBanner banners={data.banners} slots={data.slots} locale={locale} /></div>
       : null),
-    promo1: () => PromoBanner({ def: PROMO_BANNERS.first, items, t, home, item: sectionItem(data.layout, "promo1") }),
-    showcase: () => Showcase({ data, t, home }),
-    promo2: () => PromoBanner({ def: PROMO_BANNERS.second, items, t, home, item: sectionItem(data.layout, "promo2") }),
-    thumbnails: () => ThumbnailsSection({ data, t, home }),
-    sessions: () => SessionsSection({ data, t, home }),
+    promo1: () => PromoBanner({ def: PROMO_BANNERS.first, items, t, home, item: sectionItem(data.layout, "promo1"), cta: resolveCta(data.layout, "promo1", items, t, locale, data.editing) }),
+    showcase: () => Showcase({ data, t, home, locale }),
+    promo2: () => PromoBanner({ def: PROMO_BANNERS.second, items, t, home, item: sectionItem(data.layout, "promo2"), cta: resolveCta(data.layout, "promo2", items, t, locale, data.editing) }),
+    thumbnails: () => ThumbnailsSection({ data, t, home, locale }),
+    sessions: () => SessionsSection({ data, t, home, locale }),
     featured: () => FeaturedTools({ data, t, locale }),
-    promo3: () => PromoBanner({ def: PROMO_BANNERS.third, items, t, home, item: sectionItem(data.layout, "promo3") }),
+    promo3: () => PromoBanner({ def: PROMO_BANNERS.third, items, t, home, item: sectionItem(data.layout, "promo3"), cta: resolveCta(data.layout, "promo3", items, t, locale, data.editing) }),
     soon: () => (data.soon.length > 0 ? <ComingSoon keys={data.soon} saved={data.interests} guest={data.guest} /> : null),
   };
 
@@ -130,6 +130,9 @@ export function SellerHomeView({ data, t, locale }: {
       <h1 className="sr-only">{t("sellerHome.pageTitle")}</h1>
 
       {sections}
+
+      {/* „Edytuj stronę” only: which tools customers are offered (the editor's warnings). */}
+      {data.editing && data.customerTools && <div hidden data-home-tool-visibility={JSON.stringify(data.customerTools)} />}
 
       <SellerChannelModal ask={data.askChannel} />
     </div>

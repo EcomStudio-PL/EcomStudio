@@ -1,6 +1,6 @@
 import { CATEGORIES, offeredWorkflows } from "./categories";
 import { TOOL_CARDS, isVideoCard } from "./tool-cards";
-import { ICE_LOCALES, ICE_PHONE_RATIOS, type IceCrop, type IceFrame, type IceLocale, type IcePhoneRatio } from "./ice/types";
+import { ICE_LOCALES, ICE_PHONE_RATIOS, ICE_TABLET_RATIOS, type IceTabletRatio, type IceCrop, type IceFrame, type IceLocale, type IcePhoneRatio } from "./ice/types";
 import { ABOUT_SLOTS } from "./about-page";
 
 /**
@@ -384,8 +384,10 @@ export function slotCrop(value: unknown): IceFrame | undefined {
   const m = one(o.m);
   const t = one(o.t);
   const pr = (ICE_PHONE_RATIOS as readonly unknown[]).includes(o.pr) ? o.pr as IcePhoneRatio : null;
+  // The tablet shape (0192): only the non-default "80:17" is ever stored.
+  const tr = o.tr !== "5:4" && (ICE_TABLET_RATIOS as readonly unknown[]).includes(o.tr) ? o.tr as IceTabletRatio : null;
   const ov = typeof o.ov === "number" && Number.isInteger(o.ov) && o.ov >= 0 && o.ov <= 100 ? o.ov : null;
-  return { ...main, ...(m ? { m } : {}), ...(t ? { t } : {}), ...(pr ? { pr } : {}), ...(ov !== null ? { ov } : {}) };
+  return { ...main, ...(m ? { m } : {}), ...(t ? { t } : {}), ...(pr ? { pr } : {}), ...(tr ? { tr } : {}), ...(ov !== null ? { ov } : {}) };
 }
 
 /** `{ pl, en, de }` → its non-blank strings; nothing usable → undefined. */

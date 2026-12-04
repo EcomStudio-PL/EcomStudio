@@ -25,6 +25,7 @@ import {
   HOME_SECTION_IDS, LIST_LIMITS, SLOT_MAX, addEntry, cleanHref, cleanText, defaultHomeLayout, elementVisible, familySlot,
   gridSlotKey, layoutItems, layoutKey, layoutSlotKeys, moveEntry, moveSection, normalizeHomeLayout, ownText, refSlotKey,
   keepCounters, removeEntry, sectionItem, setEntryHidden, setSectionHidden, setSectionItem, updateEntry,
+  CTA_SECTION, HOME_CTA_IDS, cleanCtaHref, ctaTargetItem, hrefTool, resolveCta, setCta, tileState,
   type HomeLayout, type HomeToolEntry,
 } from "@/lib/home-layout";
 import {
@@ -412,6 +413,105 @@ section("G. THE SERVER — ADMIN ONLY, RE-VALIDATED, COMPARE-AND-SET, HISTORY");
   check("G9 no parallel systems: media through media_slots (slotSave), history through content_versions, no second editor",
     !existsSync("lib/server/home-cms.ts") && !/create table[^;]*(home_media|home_history)/i.test(sql));
   check("G10 the stored document is bounded (200 kB) and versioned (v = 1)", /octet_length\(doc::text\) <= 200000/.test(sql) && /\(p_doc->>'v'\) is distinct from '1'/.test(sql));
+}
+
+/* ── H. 04.12.2026: tool bindings, the page's buttons (CTA), the theme ──── */
+
+section("H. BINDINGS BY WHAT A TILE SHOWS, EDITABLE BUTTONS, LIGHT THEME");
+{
+  const d = defaultHomeLayout();
+  const ba = Object.fromEntries(d.beforeAfter.map((e) => [e.id, e.item]));
+  check("H1 before/after bound by name: Miniaturka → ecommerce.thumbnail, Packshot → retouch, GrovShot → generator (ids, n, from kept)",
+    ba["ba-1"] === "ecommerce.thumbnail" && ba["ba-2"] === "retouch" && ba["ba-3"] === "retouch" && ba["ba-4"] === "ecommerce.thumbnail"
+    && ba["ba-5"] === "generator" && ba["ba-6"] === "retouch"
+    && d.beforeAfter.map((e) => `${e.id}:${e.n}:${e.from}:${e.industry}`).join() === "ba-1:1:thumbnail:home_garden,ba-2:2:retouch:beauty,ba-3:3:context:pets,ba-4:4:packshot:tools,ba-5:5:grovshot:fashion,ba-6:6:whiteBg:automotive");
+  check("H2 banner 3 presents Packshot (retouch), the showcase GrovShot (generator); promo1/promo2 unchanged",
+    sectionItem(d, "promo3") === "retouch" && PROMO_BANNERS.third.item === "retouch" && sectionItem(d, "showcase") === "generator" && SHOWCASE.item === "generator"
+    && sectionItem(d, "promo1") === "generator" && sectionItem(d, "promo2") === "custom");
+  check("H3 the routes behind them: retouch → /narzedzia/packshot, generator → /prompts (Generator GrovShot), custom → /generator (Własny prompt), ecommerce.thumbnail → /k/ecommerce/thumbnail",
+    CATALOG_ITEMS.find((i) => i.key === "retouch")?.href === "/narzedzia/packshot" && CATALOG_ITEMS.find((i) => i.key === "generator")?.href === "/prompts"
+    && CATALOG_ITEMS.find((i) => i.key === "custom")?.href === "/generator" && CATALOG_ITEMS.find((i) => i.key === "ecommerce.thumbnail")?.href === "/k/ecommerce/thumbnail");
+  // The stored PROD shape before 0191 (old bindings) still renders the six only after the migration — the code never forces bindings on read.
+  const old = normalizeHomeLayout({ ...d, beforeAfter: d.beforeAfter.map((e) => (e.id === "ba-4" ? { ...e, item: "ecommerce.packshot" } : e)) });
+  check("H4 a read never rewrites a stored binding (the stored layout is fixed by migration 0191, not on every read)",
+    old.beforeAfter.find((e) => e.id === "ba-4")?.item === "ecommerce.packshot");
+  const sixVisible = pairCards(D(), T, "pl");
+  check("H5 with every tool offered, all 6 tiles are drawn", sixVisible.length === 6);
+  const mig = read("supabase/migrations/0191_home_layout_tool_bindings.sql");
+  check("H6 0191 changes an item only when its id AND old binding match; idempotent (no write when nothing changed); a history row",
+    /e->>'id' = 'ba-3' and e->>'item' = 'ecommerce\.context'/.test(mig) && /e->>'id' = 'ba-4' and e->>'item' = 'ecommerce\.packshot'/.test(mig)
+    && /e->>'id' = 'ba-6' and e->>'item' = 'white_bg'/.test(mig) && /if v_doc = v_old\.doc then return; end if;/.test(mig)
+    && /insert into public\.content_versions/.test(mig) && !/delete from|drop |truncate/i.test(mig));
+
+  // 4.1 the picture opens the tool — a click, never a drag; never in edit mode.
+  const live = html(createElement(SellerHomeView, { data: D(), t: T, locale: "pl" }));
+  const editing = html(createElement(SellerHomeView, { data: D({ isAdmin: true, editing: true }), t: T, locale: "pl" }));
+  const bacode = read("components/seller-home/before-after.tsx");
+  check("H7 a before/after picture carries its tool's address (data-before-after-href) — and none in „Edytuj stronę”",
+    count(live, /data-before-after-href="\/t\//g) === 6 && !/data-before-after-href/.test(editing));
+  check("H8 …a click, not a gesture: a press becomes a drag past DRAG_SLOP, a drag swallows its click, the handle never navigates, no Link around the slider",
+    /const DRAG_SLOP = 4;/.test(bacode) && /if \(!href \|\| was \|\| e\.defaultPrevented \|\| e\.button !== 0\) return;/.test(bacode)
+    && /closest\("\[data-before-after-grip\]"\)/.test(bacode) && /dragged\.current = true; start\(e\);/.test(bacode) && !/<Link/.test(bacode)
+    && [...live.matchAll(/<article [^>]*data-ba-card="[^"]+"[^>]*>/g)].length === 6
+    && [...live.matchAll(/<article [^>]*data-ba-card="[^"]+"[^>]*>/g)].every((m) => {
+      const from = m.index ?? 0;
+      return !live.slice(from, live.indexOf("data-before-after=", from)).includes("<a ");
+    }));
+
+  // 5. the buttons.
+  check("H9 every named button has a stable id and a section", HOME_CTA_IDS.length === 8 && HOME_CTA_IDS.every((id) => Boolean(CTA_SECTION[id])));
+  check("H10 custom addresses: internal paths and https only — javascript:, data:, http:, //, credentials, spaces refused",
+    cleanCtaHref("/plan") === "/plan" && cleanCtaHref("https://example.com/a?b=1") === "https://example.com/a?b=1"
+    && [" javascript:alert(1)", "javascript:alert(1)", "data:text/html,x", "http://example.com", "//evil.com", "https://u:p@example.com", "/a b", "/a/../b", "JaVaScRiPt:x"]
+      .every((v) => cleanCtaHref(v) === undefined));
+  check("H11 a custom link to a tool's own route counts as that tool (incl. https://grovbase.com/…, a category, a sub-path)",
+    hrefTool("/narzedzia/packshot") === "retouch" && hrefTool("https://grovbase.com/prompts?x=1") === "generator" && hrefTool("/k/ecommerce/thumbnail") === "ecommerce.thumbnail"
+    && hrefTool("/k/moda") === "cat:moda" && hrefTool("/plan") === null && hrefTool("https://example.com/prompts") === null);
+  const items = allLive();
+  const base = resolveCta(d, "showcase", items, T, "pl");
+  check("H12 default buttons: the showcase opens GrovShot, banner 3 Packshot with „Zrób packshot”",
+    base?.href === "/t/generator" && resolveCta(d, "promo3", items, T, "pl")?.href === "/t/retouch" && resolveCta(d, "promo3", items, T, "pl")?.label === "sellerHome.promo.3.cta");
+  const own = setCta(d, "promo1", { label: { pl: "Zacznij", en: "Start" }, link: "url", href: "/plan" });
+  check("H13 own text per language (others keep the page's), custom URL", resolveCta(own, "promo1", items, T, "pl")?.label === "Zacznij"
+    && resolveCta(own, "promo1", items, T, "de")?.label === "sellerHome.promo.1.cta" && resolveCta(own, "promo1", items, T, "pl")?.href === "/plan");
+  const hiddenBtn = setCta(d, "promo2", { hidden: true });
+  const page = html(createElement(SellerHomeView, { data: D({ layout: hiddenBtn }), t: T, locale: "pl" }));
+  check("H14 hiding a button keeps its section (the banner stays, no button, no gap); edit mode draws it marked",
+    page.includes('data-promo="promo2"') && !page.includes('data-promo-cta="promo2"')
+    && /data-home-cta="promo2" data-home-cta-off="item"/.test(html(createElement(SellerHomeView, { data: D({ layout: hiddenBtn, isAdmin: true, editing: true }), t: T, locale: "pl" }))));
+  const toHidden = setCta(d, "promo1", { link: "url", href: "/k/ecommerce/set" });
+  check("H15 a button whose target a customer is not offered is not drawn — a custom URL to that tool's route included",
+    resolveCta(toHidden, "promo1", allLive(["ecommerce.set"]), T, "pl") === null && ctaTargetItem(toHidden, "promo1") === "ecommerce.set"
+    && layoutItems(toHidden).includes("ecommerce.set"));
+  const twoThumbs = setCta(d, "thumbnails.head", { hidden: true });
+  const tp = html(createElement(SellerHomeView, { data: D({ layout: twoThumbs }), t: T, locale: "pl" }));
+  check("H16 Miniaturki's two buttons are independent (heading hidden, the gallery button stays)", !/data-try=/.test(tp) && /data-gallery-cta="ecommerce\.thumbnail"/.test(tp));
+  check("H17 normalisation: unknown ids, bad links, over-long text dropped; nothing left → no `ctas` (the default document is unchanged)",
+    normalizeHomeLayout({ ...d, ctas: { nope: { hidden: true }, promo1: { link: "url", href: "javascript:x" }, promo2: { label: { pl: "x".repeat(41) } } } }).ctas === undefined
+    && layoutKey(normalizeHomeLayout(JSON.parse(JSON.stringify(d)))) === layoutKey(d) && !("ctas" in d)
+    && JSON.stringify(normalizeHomeLayout(own).ctas) === JSON.stringify(own.ctas));
+  check("H18 restore default = the entry removed", setCta(own, "promo1", null).ctas === undefined);
+  check("H19 a tile's own link never leads into a tool the viewer is not offered (it opens its own tool instead)",
+    tileState(S("retouch"), "/k/ecommerce/set", allLive(["ecommerce.set"])).href === "/t/retouch" && tileState(S("retouch"), "/plan", allLive()).href === "/plan");
+  const panel = read("components/ice/editor/layout-panel.tsx");
+  const pl = JSON.parse(read("lib/i18n/dictionaries/pl.json"));
+  check("H20 the editor: text PL/EN/DE, tool (searchable, historical apart, customer visibility) or own URL, visibility, save / undo / restore default, the warning",
+    /function CtaForm/.test(panel) && /function ToolPicker/.test(panel) && /HISTORICAL_ITEMS/.test(panel) && /data-cta-reset/.test(panel)
+    && /store\.undo\(\)/.test(panel) && pl.ice.cta.hiddenWarn === "To narzędzie jest obecnie ukryte dla klientów. Przycisk nie będzie wyświetlany.");
+  check("H21 the customer-visibility map is drawn only in edit mode", /data\.editing && data\.customerTools && <div hidden data-home-tool-visibility/.test(read("components/seller-home/seller-home.tsx"))
+    && /const customerTools: Record<string, boolean> \| undefined = editing/.test(read("lib/server/seller-home.ts")));
+
+  // 6. the theme.
+  const layoutTsx = read("app/layout.tsx");
+  const sync = read("components/layout/theme-color-sync.tsx");
+  check("H22 light by default, never the system's: defaultTheme light, enableSystem false, \"system\" painted light before paint",
+    /defaultTheme="light" enableSystem=\{false\}/.test(layoutTsx) && /value=\{\{ light: "light", dark: "dark", system: "light" \}\}/.test(layoutTsx)
+    && !/prefers-color-scheme/.test(layoutTsx));
+  check("H23 a saved light/dark is kept; only a legacy/unknown value is stored as light; nothing writes dark",
+    /theme !== "light" && theme !== "dark"\) setTheme\("light"\)/.test(sync) && !/setTheme\("dark"\)/.test(sync));
+  const css = read("app/globals.css");
+  check("H24 the launch page follows the theme: its dark ramp only under .dark; no forceDark on its logo or footer",
+    /:root\.dark \[data-launch-page\] \{\n  --bg: 13 8 19;/.test(css) && !/forceDark/.test(read("components/launch/launch-page.tsx")) && !/forceDark/.test(read("app/page.tsx")));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

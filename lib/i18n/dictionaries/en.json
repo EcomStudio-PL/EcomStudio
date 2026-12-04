@@ -11072,10 +11072,10 @@
         "cta": "Write a prompt"
       },
       "3": {
-        "badge": "Listing set",
-        "title": "A complete photo set for one listing",
-        "sub": "Consistent shots of your product from every side.",
-        "cta": "Create a set"
+        "badge": "Packshot",
+        "title": "Phone photo. Studio quality.",
+        "sub": "A clean background, even light and sharp detail in one click.",
+        "cta": "Make a packshot"
       }
     },
     "showcase": {
@@ -11497,7 +11497,7 @@
         "tablet": "Tablet",
         "phone": "Phone"
       },
-      "tabletHint": "Optional background for tablets (768–1279 px), {ratio} frame, 1600 × 340 px recommended. Without it a tablet shows the desktop background.",
+      "tabletHint": "Optional background for tablets (768–1023 px), {ratio} frame. 1350 × 1080 px recommended for 5:4, or 1600 × 340 px for 80:17. Without it a tablet shows the phone file (at 5:4) or the desktop background.",
       "phoneHint": "Optional background for phones (under 768 px), {ratio} frame. Without it a phone shows the desktop background cropped around the chosen point.",
       "deviceInherits": "No separate file — the desktop background is used in this frame.",
       "phoneRatio": "Phone aspect ratio",
@@ -11512,7 +11512,11 @@
       "posterMake": "Create from the first frame",
       "posterFailed": "Could not create a poster from the first frame. Choose a poster from the library.",
       "posterMissing": "No poster — the box stays empty until the video loads.",
-      "posterMissingTile": "No poster — with reduced motion the tile shows no picture. Create one from the first frame or choose one from the library."
+      "posterMissingTile": "No poster — with reduced motion the tile shows no picture. Create one from the first frame or choose one from the library.",
+      "tabletRatio": "Tablet shape",
+      "tabletRatio54": "5:4 (default, 1350 × 1080)",
+      "tabletRatioWide": "Like desktop 80:17 (1600 × 340)",
+      "tabletInheritsPhone": "No tablet file — the tablet shows the phone file, centred and cropped to 5:4."
     },
     "library": {
       "title": "Media library",
@@ -12320,6 +12324,53 @@
         "too_large": "Too much content on the cards.",
         "bad_items": "Too many lines in a group (20 at most).",
         "generic": "The plan cards did not pass validation."
+      }
+    },
+    "cta": {
+      "title": "Buttons (CTA)",
+      "open": "Buttons",
+      "formTitle": "Button: {name}",
+      "sub": "The text, target and visibility of the page's buttons. Hiding a button does not hide its section.",
+      "target": "Target: {target}",
+      "hiddenChip": "Button hidden",
+      "customLink": "Custom link",
+      "customText": "Custom text",
+      "sectionHidden": "Section hidden",
+      "visible": "Visible to customers",
+      "visibleHint": "A hidden button leaves no gap. It stays listed here, so you can bring it back at any time.",
+      "text": "Button text",
+      "textHint": "Empty = the page's text: “{text}” (editable like other texts).",
+      "link": "Button link",
+      "linkTool": "Tool",
+      "linkUrl": "Custom address",
+      "search": "Search tools…",
+      "current": "Current tools",
+      "historical": "historical",
+      "historicalGroup": "Historical (replaced)",
+      "hiddenTool": "hidden from customers",
+      "toolHint": "Default: {name}.",
+      "urlHint": "An address in GrovBase (/…) or a full https:// address. A tool page's address follows that tool's visibility.",
+      "urlTool": "This address opens the tool: {name}.",
+      "badUrl": "Invalid address. Allowed: a path starting with / or an https:// address.",
+      "badText": "The text has characters that are not allowed, or is too long.",
+      "hiddenWarn": "This tool is currently hidden from customers. The button will not be shown.",
+      "toolHiddenTile": "This tool is currently hidden from customers. The tile will not be shown.",
+      "reset": "Restore default",
+      "resetDone": "Default button restored",
+      "saved": "Button saved",
+      "n": {
+        "promo1": "Banner 1",
+        "promo2": "Banner 2",
+        "promo3": "Banner 3",
+        "showcase": "Showcase",
+        "thumbnails": {
+          "head": "Thumbnails — heading",
+          "gallery": "Thumbnails — under the gallery"
+        },
+        "sessions": {
+          "studio": "Sessions — studio",
+          "outdoor": "Sessions — outdoor"
+        }
       }
     }
   },

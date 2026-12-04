@@ -118,7 +118,8 @@ const FROZEN: readonly [string, string][] = [
   // (the customer's SellerHomeView in the guest shell) instead of
   // ProductSurface; a signed-in visitor goes to /home. Launch / CMS branches
   // untouched — reviewed.
-  ["app/page.tsx", "ca3736ac5ebbe3b9e985b71d1c8273220988b1107234d88d4df2a0ab8816dd9a"],
+  // 04.12.2026 (homepage polish): the launch footer follows the theme (no forceDark).
+  ["app/page.tsx", "74cfa62cb99d5719c6f554c7073d40607cfbc8cb5bbf222f95a7bac22cf00c73"],
   // O nas V2: a CMS page with about_* sections reads their media slots and
   // where its start button leads (one read each, none on any other page),
   // and takes its share image from the about.seo.og slot; /start untouched.
@@ -556,7 +557,7 @@ section("3d. BANNERS: DESKTOP / TABLET / PHONE, PHONE SHAPE, DIMMING — AND A T
   const overlayTag = (out: string) => /<span aria-hidden="true" data-promo-overlay[^>]*>/.exec(out)?.[0] ?? "";
   const plain = banner(slotOf());
   check("a saved banner without the new settings: the overlay has no style (the shipped gradient, unchanged), the phone frame is 1:1, one <img> (no <picture>)",
-    !/style=/.test(overlayTag(plain)) && /--ar-phone:1080\/1080/.test(plain) && /--ar-tablet:1600\/340/.test(plain) && /--ar-wide:2400\/510/.test(plain)
+    !/style=/.test(overlayTag(plain)) && /--ar-phone:1080\/1080/.test(plain) && /--ar-tablet:1350\/1080/.test(plain) && /--ar-wide:2400\/510/.test(plain)
     && (plain.match(/<img /g) ?? []).length === 1 && !/<picture>/.test(plain), overlayTag(plain));
   for (const [ov, want] of [[0, "opacity:0"], [25, "opacity:0.25"], [50, "opacity:0.5"], [75, "opacity:0.75"], [100, null]] as const) {
     const out = banner(slotOf({ crop: { x: 50, y: 50, zoom: 1, ov } }));
@@ -565,36 +566,55 @@ section("3d. BANNERS: DESKTOP / TABLET / PHONE, PHONE SHAPE, DIMMING — AND A T
       && !/data-promo-cta="promo2"[^>]*opacity/.test(out) && !/<h2[^>]*opacity/.test(out), overlayTag(out));
   }
   const r54 = banner(slotOf({ crop: { x: 50, y: 50, zoom: 1, pr: "5:4" } }));
-  check("phone shape 5:4: the banner's phone frame (its height) becomes 1080/864; tablet and desktop unchanged", /--ar-phone:1080\/864/.test(r54) && /--ar-tablet:1600\/340/.test(r54));
+  check("phone shape 5:4: the banner's phone frame (its height) becomes 1080/864; tablet and desktop unchanged", /--ar-phone:1080\/864/.test(r54) && /--ar-tablet:1350\/1080/.test(r54));
+  // 04.12.2026: the tablet is 5:4 by default; "80:17" (crop.tr) is the desktop's band.
+  const tWide = banner(slotOf({ crop: { x: 50, y: 50, zoom: 1, tr: "80:17" } }));
+  check("tablet shape: 5:4 by default (data-promo-tablet, --ar-tablet 1350/1080); \"80:17\" → 1600/340 and the band's fluid copy from md",
+    /data-promo-tablet="5:4"/.test(plain) && /data-promo-tablet="80:17"/.test(tWide) && /--ar-tablet:1600\/340/.test(tWide)
+    && /md:text-\[clamp\(15px,2\.4cqw,40px\)\]/.test(tWide) && /lg:text-\[clamp\(15px,2\.4cqw,40px\)\]/.test(plain) && /md:text-\[clamp\(28px,4\.6cqw,46px\)\]/.test(plain));
+  check("the frame is a size container (cqw) on the banners' md / lg edges — never xl; nothing truncated",
+    /\[container-type:inline-size\]/.test(plain) && /md:aspect-\[var\(--ar-tablet\)\] lg:aspect-\[var\(--ar-wide\)\]/.test(plain) && !/xl:/.test(plain) && !/truncate/.test(plain));
   const three = banner(slotOf({ tablet: `${U}t.jpg`, mobile: `${U}m.jpg`, crop: { x: 40, y: 30, zoom: 1.2, m: { x: 10, y: 20, zoom: 1 }, t: { x: 60, y: 70, zoom: 1.5 } } }));
   const sources = three.match(/<source [^>]*>/g) ?? [];
-  check("three files: ONE <picture> — the phone source (≤ 767 px) first, then the tablet's (≤ 1279 px), the desktop <img> last; one file is fetched",
+  check("three files: ONE <picture> — the phone source (≤ 767 px) first, then the tablet's (≤ 1023 px), the desktop <img> last; one file is fetched",
     /<picture>/.test(three) && sources.length === 2 && /media="\(max-width: 767px\)"[^>]*srcSet="https:\/\/x\.supabase\.co\/storage\/v1\/object\/public\/media\/m\.jpg"/i.test(sources[0])
-    && /media="\(max-width: 1279px\)"[^>]*srcSet="https:\/\/x\.supabase\.co\/storage\/v1\/object\/public\/media\/t\.jpg"/i.test(sources[1])
+    && /media="\(max-width: 1023px\)"[^>]*srcSet="https:\/\/x\.supabase\.co\/storage\/v1\/object\/public\/media\/t\.jpg"/i.test(sources[1])
     && (three.match(/<img /g) ?? []).length === 1 && /<img [^>]*src="https:\/\/x\.supabase\.co\/storage\/v1\/object\/public\/media\/d\.jpg"/.test(three), sources.join(" | "));
-  check("…each device keeps its own frame: desktop inline (40% 30%, ×1.2), phone 10% 20%, tablet 60% 70% ×1.5 — classes on the banners' own md / xl edges",
+  check("…each device keeps its own frame: desktop inline (40% 30%, ×1.2), phone 10% 20%, tablet 60% 70% ×1.5 — classes on the banners' own md / lg edges",
     /object-position:40% 30%/.test(three) && /--bn-pos-p:10% 20%/.test(three) && /--bn-pos-t:60% 70%/.test(three) && /--bn-tf-t:scale\(1\.5\)/.test(three) && /--bn-tf-p:none/.test(three)
-    && /max-md:!\[object-position:var\(--bn-pos-p\)\]/.test(three) && /md:max-xl:!\[object-position:var\(--bn-pos-t\)\]/.test(three));
+    && /max-md:!\[object-position:var\(--bn-pos-p\)\]/.test(three) && /md:max-lg:!\[object-position:var\(--bn-pos-t\)\]/.test(three));
   const tabletOnly = banner(slotOf({ tablet: `${U}t.jpg` }));
   const tsrc = tabletOnly.match(/<source [^>]*>/g) ?? [];
   check("only a tablet file: a phone still gets the DESKTOP file (the phone source comes first) — never the tablet file in a square",
-    tsrc.length === 2 && /max-width: 767px/.test(tsrc[0]) && /d-1024\.webp/.test(tsrc[0]) && /max-width: 1279px/.test(tsrc[1]) && /t\.jpg/.test(tsrc[1]), tsrc.join(" | "));
+    tsrc.length === 2 && /max-width: 767px/.test(tsrc[0]) && /d-1024\.webp/.test(tsrc[0]) && /max-width: 1023px/.test(tsrc[1]) && /t\.jpg/.test(tsrc[1]), tsrc.join(" | "));
   const noTablet = banner(slotOf({ mobile: `${U}m.jpg` }));
-  check("only a phone file: tablet and desktop use the desktop file (no empty tablet banner)",
-    (noTablet.match(/<source /g) ?? []).length === 1 && /max-width: 767px/.test(noTablet) && !/max-width: 1279px/.test(noTablet));
+  // 04.12.2026: an empty tablet slot in the 5:4 frame takes the PHONE file (its frame), never the wide desktop one.
+  const noTsrc = noTablet.match(/<source [^>]*>/g) ?? [];
+  check("only a phone file: the tablet (5:4) paints the phone file, centred in its frame (crop.m); the desktop keeps the desktop file",
+    noTsrc.length === 2 && /max-width: 767px/.test(noTsrc[0]) && /m\.jpg/.test(noTsrc[0]) && /max-width: 1023px/.test(noTsrc[1]) && /m\.jpg/.test(noTsrc[1])
+    && /<img [^>]*src="https:\/\/x\.supabase\.co\/storage\/v1\/object\/public\/media\/d\.jpg"/.test(noTablet), noTsrc.join(" | "));
+  const noTabletWide = banner(slotOf({ mobile: `${U}m.jpg`, crop: { x: 50, y: 50, zoom: 1, tr: "80:17" } }));
+  check("…with the tablet shape 80:17 an empty tablet slot uses the desktop file (same shape), not the phone's",
+    (noTabletWide.match(/<source /g) ?? []).length === 1 && !/max-width: 1023px/.test(noTabletWide));
+  const mframe = banner(slotOf({ mobile: `${U}m.jpg`, crop: { x: 40, y: 30, zoom: 1, m: { x: 15, y: 25, zoom: 1.4 } } }));
+  check("…and the stand-in tablet takes the phone file's frame (--bn-pos-t = crop.m), object-fit cover (cropped, never stretched)",
+    /--bn-pos-t:15% 25%/.test(mframe) && /--bn-tf-t:scale\(1\.4\)/.test(mframe) && /object-fit:cover/.test(mframe), mframe.slice(0, 0));
   const clip = banner(slotOf({ mediaType: "video", desktop: `${U}d.mp4`, tablet: `${U}t.mp4`, mobile: `${U}m.mp4`, poster: `${U}p.jpg`, variants: undefined }));
   check("a clip banner: SlotVideo with the poster, the desktop file in the server markup, not fetched yet (preload none); the clip wrapper carries the device frames",
     /<video [^>]*poster="https:\/\/x\.supabase\.co\/storage\/v1\/object\/public\/media\/p\.jpg"/.test(clip) && /preload="none"/.test(clip) && /data-banner-clip/.test(clip) && !/<img /.test(clip));
   const bm = read("components/seller-home/banner-media.tsx");
-  check("…its source is picked with the banners' own edges (767 / 1279), the same as the pictures' <source media>",
+  check("…its source is picked with the banners' own edges (767 / 1023), the same as the pictures' <source media>",
     /maxWidths=\{\{ mobile: PHONE_MAX, tablet: TABLET_MAX \}\}/.test(bm) && /const PHONE_MAX = BANNER_BREAKPOINTS\.tablet - 1;/.test(bm) && /const TABLET_MAX = BANNER_BREAKPOINTS\.desktop - 1;/.test(bm));
   const empty = html(createElement(PromoBanner, { def: PROMO_BANNERS.second, items: { custom: S("custom", "/generator", "live", 4) }, t: T }));
   check("an empty banner keeps its gradient art and copy (no overlay, no picture), with the size hint per device",
-    /data-media-slot="empty"/.test(empty) && !/data-promo-overlay/.test(empty) && /1080×1080|1080,1080/.test(empty) && /1600,340/.test(empty) && /2400,510/.test(empty));
+    /data-media-slot="empty"/.test(empty) && !/data-promo-overlay/.test(empty) && /1080×1080|1080,1080/.test(empty) && /1350,1080/.test(empty) && /2400,510/.test(empty));
   check("slotCrop keeps a valid tablet frame, phone shape and dimming; drops invalid ones (never CSS from a bad value)",
     JSON.stringify(slotCrop({ x: 1, y: 2, zoom: 1, t: { x: 3, y: 4, zoom: 1.5 }, pr: "5:4", ov: 40 })) === JSON.stringify({ x: 1, y: 2, zoom: 1, t: { x: 3, y: 4, zoom: 1.5 }, pr: "5:4", ov: 40 })
     && JSON.stringify(slotCrop({ x: 1, y: 2, zoom: 1, t: { x: 300, y: 4, zoom: 1 }, pr: "4:3", ov: 101 })) === JSON.stringify({ x: 1, y: 2, zoom: 1 })
-    && slotCrop({ x: 1, y: 2, zoom: 1, ov: 0 })?.ov === 0);
+    && slotCrop({ x: 1, y: 2, zoom: 1, ov: 0 })?.ov === 0
+    // 0192: the tablet shape — "80:17" kept, the default "5:4" never stored, anything else dropped.
+    && slotCrop({ x: 1, y: 2, zoom: 1, tr: "80:17" })?.tr === "80:17" && slotCrop({ x: 1, y: 2, zoom: 1, tr: "5:4" })?.tr === undefined
+    && slotCrop({ x: 1, y: 2, zoom: 1, tr: "16:9" })?.tr === undefined);
 
   // A carousel tile's own slot: a GIF (its first frame under reduced motion), a clip.
   const tileMedia: MediaSrc = { configKey: CAROUSEL[0].media.configKey, kind: "image", src: null, width: 2336, height: 1744 };

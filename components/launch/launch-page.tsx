@@ -37,9 +37,9 @@ import type { WaitlistFieldConfig } from "@/lib/server/registration-config";
  * Every word still comes from `content` (Strony WWW, then the shipped
  * translation), so this file holds no copy.
  *
- * The page is dark at every theme setting (see `[data-launch-page]` in
- * globals.css). The artwork is a lit scene on near-black; a light palette
- * behind it would put white panels next to a black photograph.
+ * The page follows the visitor's theme (04.12.2026; `[data-launch-page]` in
+ * globals.css): light by default, its own deeper ramp in dark. The artwork
+ * is a lit scene and keeps its colours in both.
  */
 
 /** The sign-in entry's chrome, shared by the signed-in link and the dialog
@@ -200,7 +200,7 @@ export function LaunchPage({
               Out of the flow on phones, laid over the artwork, so the content
               below is positioned from the top of the page. */}
           <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 pb-4 pt-[calc(1.15rem+env(safe-area-inset-top))] lg:static lg:py-2 min-[1400px]:py-[clamp(12px,min(1.3vw,1.33vh),30px)]">
-            <Brand href="/" height={30} forceDark imgClassName="min-[1400px]:!h-[clamp(32px,min(2.1vw,3.56vh),44px)] min-[1400px]:!w-auto" />
+            <Brand href="/" height={30} imgClassName="min-[1400px]:!h-[clamp(32px,min(2.1vw,3.56vh),44px)] min-[1400px]:!w-auto" />
             <div className="flex items-center gap-2.5 lg:gap-[clamp(10px,1vw,18px)]">
               {socials.length > 0 && (
                 <div className="hidden items-center gap-2 sm:flex">

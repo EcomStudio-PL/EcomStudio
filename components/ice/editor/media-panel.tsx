@@ -3,10 +3,10 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type {
   IceAsset, IceCrop, IceElement, IceFrame, IceLocale, IcePhoneRatio, IceResult, IceSlotSpec, IceSlotState, IceSlotWrite, IceTransport, IceVersion,
 } from "@/lib/ice/types";
-import { ICE_LOCALES, ICE_PHONE_RATIOS } from "@/lib/ice/types";
+import { ICE_LOCALES, ICE_PHONE_RATIOS, ICE_TABLET_RATIOS, type IceTabletRatio } from "@/lib/ice/types";
 import { altProblem, normaliseText } from "@/lib/ice/validate";
 import { ICE_GIF_MIME, ICE_MAX_SAMPLE_BYTES, isIceMime } from "@/lib/ice/sniff";
-import { BANNER_FRAME, BANNER_PHONE_5_4, ratioOf } from "@/lib/seller-home-config";
+import { BANNER_FRAME, BANNER_PHONE_5_4, BANNER_TABLET_WIDE, ratioOf } from "@/lib/seller-home-config";
 import { notify } from "@/lib/notify";
 import { CENTER, CropEditor, MediaPaint, PHONE_REF_WIDTH, PositionGrid, frameBox, isCenter, isPosition, zoomCap } from "./crop";
 import { LibraryPicker } from "./library";
@@ -49,6 +49,8 @@ export type Draft = {
   cropT: IceCrop;
   /** A banner's phone shape (crop.pr) and dimming in % (crop.ov). */
   phoneRatio: IcePhoneRatio;
+  /** A banner's tablet shape (crop.tr, 04.12.2026): 5:4 (default) or 80:17. */
+  tabletRatio: IceTabletRatio;
   overlay: number;
 };
 
@@ -74,6 +76,7 @@ export function draftOf(st: IceSlotState): Draft {
     tablet: st.tablet,
     cropT: st.crop?.t ? plain(st.crop.t) : CENTER,
     phoneRatio: st.crop?.pr ?? "1:1",
+    tabletRatio: st.crop?.tr ?? "5:4",
     overlay: st.crop?.ov ?? OVERLAY_DEFAULT,
   };
 }
@@ -85,16 +88,18 @@ const stillAllowed = (spec: IceSlotSpec, media: IceAsset | null) => media?.kind 
 
 /** The slot's frame as stored: every part only where the slot has it, and
  *  nothing at all when it is all default (what the renderers paint anyway). */
-export function draftFrame(spec: IceSlotSpec, d: Pick<Draft, "crop" | "cropM" | "cropT" | "phoneRatio" | "overlay">, has: { mobile: boolean; tablet: boolean }): IceFrame | null {
+export function draftFrame(spec: IceSlotSpec, d: Pick<Draft, "crop" | "cropM" | "cropT" | "phoneRatio" | "overlay"> & { tabletRatio?: IceTabletRatio }, has: { mobile: boolean; tablet: boolean }): IceFrame | null {
   const pr = spec.banner && d.phoneRatio !== "1:1" ? d.phoneRatio : undefined;
+  const tr = spec.banner && d.tabletRatio && d.tabletRatio !== "5:4" ? d.tabletRatio : undefined;
   const ov = spec.banner && d.overlay !== OVERLAY_DEFAULT ? Math.round(Math.min(100, Math.max(0, d.overlay))) : undefined;
-  const trivial = isCenter(d.crop) && (!has.mobile || isCenter(d.cropM)) && (!has.tablet || isCenter(d.cropT)) && pr === undefined && ov === undefined;
+  const trivial = isCenter(d.crop) && (!has.mobile || isCenter(d.cropM)) && (!has.tablet || isCenter(d.cropT)) && pr === undefined && tr === undefined && ov === undefined;
   if (trivial) return null;
   return {
     ...d.crop,
     ...(has.mobile ? { m: d.cropM } : {}),
     ...(has.tablet ? { t: d.cropT } : {}),
     ...(pr ? { pr } : {}),
+    ...(tr ? { tr } : {}),
     ...(ov !== undefined ? { ov } : {}),
   };
 }
@@ -187,6 +192,7 @@ export function readSnapshot(v: unknown): Snap | null {
   const m = main ? cropValue(raw.m) : null;
   const tc = main ? cropValue(raw.t) : null;
   const pr = (ICE_PHONE_RATIOS as readonly unknown[]).includes(raw.pr) ? raw.pr as IcePhoneRatio : null;
+  const tr = raw.tr !== "5:4" && (ICE_TABLET_RATIOS as readonly unknown[]).includes(raw.tr) ? raw.tr as IceTabletRatio : null;
   const ov = typeof raw.ov === "number" && Number.isInteger(raw.ov) && raw.ov >= 0 && raw.ov <= 100 ? raw.ov : null;
   return {
     mediaType: o.media_type === "video" ? "video" : "image",
@@ -197,7 +203,7 @@ export function readSnapshot(v: unknown): Snap | null {
     altI18n,
     fit: o.object_fit === "contain" || o.object_fit === "cover" ? o.object_fit : null,
     position: str(o.object_position),
-    crop: main ? { ...main, ...(m ? { m } : {}), ...(tc ? { t: tc } : {}), ...(pr ? { pr } : {}), ...(ov !== null ? { ov } : {}) } : null,
+    crop: main ? { ...main, ...(m ? { m } : {}), ...(tc ? { t: tc } : {}), ...(pr ? { pr } : {}), ...(tr ? { tr } : {}), ...(ov !== null ? { ov } : {}) } : null,
     updatedAt: str(o.updated_at),
   };
 }
@@ -221,6 +227,7 @@ export function snapshotWrite(spec: IceSlotSpec, snap: Snap | null, st: IceSlotS
     ...(c.m && mobile && spec.mobile ? { m: c.m } : {}),
     ...(c.t && tablet ? { t: c.t } : {}),
     ...(c.pr && spec.banner ? { pr: c.pr } : {}),
+    ...(c.tr && spec.banner ? { tr: c.tr } : {}),
     ...(c.ov !== undefined && spec.banner ? { ov: c.ov } : {}),
   };
   // A snapshot's still: a clip's poster, or (in a GIF slot) an image's still.
@@ -646,17 +653,23 @@ type Device = "desktop" | "tablet" | "phone";
  * panel puts the page back exactly as it was (after a save the page is
  * re-rendered with the saved values anyway).
  */
-function useBannerPreview(dom: string | undefined, on: boolean, overlay: number, phoneRatio: IcePhoneRatio) {
-  const original = useRef<{ overlay: string; ar: string } | null>(null);
+function useBannerPreview(dom: string | undefined, on: boolean, overlay: number, phoneRatio: IcePhoneRatio, tabletRatio: IceTabletRatio) {
+  const original = useRef<{ overlay: string; ar: string; art: string } | null>(null);
   useEffect(() => {
     if (!on || !dom) return;
     const root = document.querySelector<HTMLElement>(dom);
     const layer = root?.querySelector<HTMLElement>("[data-promo-overlay]");
     const frame = root?.querySelector<HTMLElement>("[data-promo-frame]");
-    if (!original.current) original.current = { overlay: layer?.style.opacity ?? "", ar: frame?.style.getPropertyValue("--ar-phone") ?? "" };
+    if (!original.current) {
+      original.current = {
+        overlay: layer?.style.opacity ?? "", ar: frame?.style.getPropertyValue("--ar-phone") ?? "", art: frame?.style.getPropertyValue("--ar-tablet") ?? "",
+      };
+    }
     if (layer) layer.style.opacity = String(Math.min(100, Math.max(0, overlay)) / 100);
     if (frame) frame.style.setProperty("--ar-phone", ratioOf(phoneRatio === "5:4" ? BANNER_PHONE_5_4 : BANNER_FRAME.phone));
-  }, [dom, on, overlay, phoneRatio]);
+    // The tablet shape's frame (the copy's sizes follow after a save).
+    if (frame) frame.style.setProperty("--ar-tablet", ratioOf(tabletRatio === "80:17" ? BANNER_TABLET_WIDE : BANNER_FRAME.tablet));
+  }, [dom, on, overlay, phoneRatio, tabletRatio]);
   useEffect(() => () => {
     const was = original.current;
     if (!was || !dom) return;
@@ -665,6 +678,7 @@ function useBannerPreview(dom: string | undefined, on: boolean, overlay: number,
     const frame = root?.querySelector<HTMLElement>("[data-promo-frame]");
     if (layer) layer.style.opacity = was.overlay;
     if (frame) frame.style.setProperty("--ar-phone", was.ar);
+    if (frame) frame.style.setProperty("--ar-tablet", was.art);
   }, [dom]);
 }
 
@@ -690,7 +704,7 @@ function SlotPanel({ ctx, element, spec, onClose, onBack, onDone, label }: {
     if (showHistory) historyRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [showHistory]);
   const overlayId = useId();
-  useBannerPreview(element.dom, Boolean(spec.banner && view), view?.overlay ?? OVERLAY_DEFAULT, view?.phoneRatio ?? "1:1");
+  useBannerPreview(element.dom, Boolean(spec.banner && view), view?.overlay ?? OVERLAY_DEFAULT, view?.phoneRatio ?? "1:1", view?.tabletRatio ?? "5:4");
 
   const role = roleLabel(t, element);
   const title = label ?? role;
@@ -700,10 +714,16 @@ function SlotPanel({ ctx, element, spec, onClose, onBack, onDone, label }: {
   const phoneRatio = spec.banner
     ? ratioOf(view?.phoneRatio === "5:4" ? BANNER_PHONE_5_4 : BANNER_FRAME.phone)
     : spec.frames?.find((f) => f.label === "phone")?.ratio ?? spec.ratio;
-  const tabletRatio = spec.frames?.find((f) => f.label === "tablet")?.ratio ?? spec.ratio;
+  // …and its tablet frame the tablet shape (5:4, or the desktop's 80:17).
+  const tabletRatio = spec.banner
+    ? ratioOf(view?.tabletRatio === "80:17" ? BANNER_TABLET_WIDE : BANNER_FRAME.tablet)
+    : spec.frames?.find((f) => f.label === "tablet")?.ratio ?? spec.ratio;
   const media = view?.media ?? null;
   const mobile = spec.mobile && media ? view?.mobile ?? null : null;
   const tablet = spec.tablet && media ? view?.tablet ?? null : null;
+  /** What a banner's tablet paints without a file of its own: in 5:4 the
+   *  phone file (its frame), else the desktop file (./banner-media.tsx). */
+  const tabletStandIn = spec.banner && !tablet && view?.tabletRatio !== "80:17" && mobile ? mobile : null;
 
   const write = state && view ? writeOf(spec, view, state) : null;
   const dirty = Boolean(state && write && !sameWrite(write, writeOf(spec, draftOf(state), state)));
@@ -782,9 +802,11 @@ function SlotPanel({ ctx, element, spec, onClose, onBack, onDone, label }: {
           </>
         ) : media && (
           <>
-            <p className={s.note}>{t("ice.media.deviceInherits")}</p>
+            <p className={s.note}>{t(which === "tablet" && tabletStandIn ? "ice.media.tabletInheritsPhone" : "ice.media.deviceInherits")}</p>
             <div className={s.frame} style={frameBox(ratio)}>
-              <MediaPaint asset={media} crop={view.crop} fit={state.fit} min={640} />
+              {which === "tablet" && tabletStandIn
+                ? <MediaPaint asset={tabletStandIn} crop={view.cropM} fit="cover" min={640} />
+                : <MediaPaint asset={media} crop={view.crop} fit={state.fit} min={640} />}
             </div>
           </>
         )}
@@ -822,7 +844,22 @@ function SlotPanel({ ctx, element, spec, onClose, onBack, onDone, label }: {
             </div>
           )}
 
-          {spec.banner && device === "tablet" ? deviceFile("tablet") : spec.banner && device === "phone" ? (
+          {spec.banner && device === "tablet" ? (
+            <>
+              <div className={s.field}>
+                <span className={s.label}>{t("ice.media.tabletRatio")}</span>
+                <div className={s.row} data-tablet-ratio>
+                  {ICE_TABLET_RATIOS.map((r) => (
+                    <Btn key={r} small kind={view.tabletRatio === r ? "primary" : "ghost"} aria-pressed={view.tabletRatio === r}
+                      onClick={() => edit((d) => ({ ...d, tabletRatio: r }))} data-ratio={r}>
+                      {t(r === "5:4" ? "ice.media.tabletRatio54" : "ice.media.tabletRatioWide")}
+                    </Btn>
+                  ))}
+                </div>
+              </div>
+              {deviceFile("tablet")}
+            </>
+          ) : spec.banner && device === "phone" ? (
             <>
               <div className={s.field}>
                 <span className={s.label}>{t("ice.media.phoneRatio")}</span>
@@ -864,9 +901,9 @@ function SlotPanel({ ctx, element, spec, onClose, onBack, onDone, label }: {
                   <div className={s.frames}>
                     {spec.frames.map((f) => {
                       // A device with its own file paints it, with its own frame.
-                      const own = f.label === "phone" ? mobile : f.label === "tablet" && spec.tablet ? tablet : null;
-                      const ratio = f.label === "phone" ? phoneRatio : f.ratio;
-                      const crop = own ? (f.label === "phone" ? view.cropM : view.cropT) : view.crop;
+                      const own = f.label === "phone" ? mobile : f.label === "tablet" && spec.tablet ? tablet ?? tabletStandIn : null;
+                      const ratio = f.label === "phone" ? phoneRatio : f.label === "tablet" ? tabletRatio : f.ratio;
+                      const crop = own ? (f.label === "phone" || own === tabletStandIn ? view.cropM : view.cropT) : view.crop;
                       return (
                         <figure key={f.label} className={s.figure}>
                           <div className={s.frame} style={{ aspectRatio: ratio }}>

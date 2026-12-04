@@ -38,7 +38,6 @@ export function ProfileForm({ fullName, email }: { fullName: string; email: stri
   );
 }
 
-const THEMES = ["light", "dark", "system"] as const;
 
 /**
  * PREFERENCJE — language and theme. Both apply the moment they change, as
@@ -46,9 +45,8 @@ const THEMES = ["light", "dark", "system"] as const;
  * user_preferences.locale), the theme through next-themes and then
  * `saveProfileAction` with the theme field alone (user_preferences.theme).
  *
- * "System" is offered because it is what a new account stores and what
- * next-themes (enableSystem) may hold; without it the select showed nothing
- * for exactly those accounts.
+ * Two themes only (04.12.2026): the system's setting never applies, so a
+ * legacy "system" (still accepted by the action) shows — and is — light.
  */
 export function PreferencesForm() {
   const { t, locale } = useI18n();
@@ -58,7 +56,7 @@ export function PreferencesForm() {
   // select would render one value on the server and another on the client.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const current = mounted && theme && (THEMES as readonly string[]).includes(theme) ? theme : "";
+  const current = !mounted ? "" : theme === "dark" ? "dark" : "light";
 
   const changeTheme = (value: string) => {
     setTheme(value);
@@ -89,7 +87,6 @@ export function PreferencesForm() {
           {!current && <option value="" disabled hidden />}
           <option value="light">{t("settings.themes.light")}</option>
           <option value="dark">{t("settings.themes.dark")}</option>
-          <option value="system">{t("settings.themes.system")}</option>
         </Select>
       </div>
     </div>

@@ -355,10 +355,11 @@ function checkCrop(c: unknown, allow: { mobile: boolean; tablet: boolean; banner
   const crop = readCrop(c);
   if (!crop) throw new IceRefusal("crop");
   const o = c as Record<string, unknown>;
-  if (Object.keys(o).some((k) => !["x", "y", "zoom", "m", "t", "pr", "ov"].includes(k))) throw new IceRefusal("crop");
+  if (Object.keys(o).some((k) => !["x", "y", "zoom", "m", "t", "pr", "tr", "ov"].includes(k))) throw new IceRefusal("crop");
   if (o.m !== undefined && (!crop.m || !allow.mobile)) throw new IceRefusal("crop");
   if (o.t !== undefined && (!crop.t || !allow.tablet)) throw new IceRefusal("crop");
   if (o.pr !== undefined && (!crop.pr || !allow.banner)) throw new IceRefusal("crop");
+  if (o.tr !== undefined && (!crop.tr || !allow.banner)) throw new IceRefusal("crop");
   if (o.ov !== undefined && (crop.ov === undefined || !allow.banner)) throw new IceRefusal("crop");
   const round = (v: IceCrop): IceCrop => ({ x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100, zoom: Math.round(v.zoom * 1000) / 1000 });
   return {
@@ -366,6 +367,7 @@ function checkCrop(c: unknown, allow: { mobile: boolean; tablet: boolean; banner
     ...(crop.m ? { m: round(crop.m) } : {}),
     ...(crop.t ? { t: round(crop.t) } : {}),
     ...(crop.pr ? { pr: crop.pr } : {}),
+    ...(crop.tr ? { tr: crop.tr } : {}),
     ...(crop.ov !== undefined ? { ov: crop.ov } : {}),
   };
 }

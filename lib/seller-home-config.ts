@@ -86,9 +86,11 @@ export const WIDE_16_9: Size = { width: 1920, height: 1080 };
 export const LANDSCAPE_4_3: Size = { width: 1440, height: 1080 };
 /** Banner, desktop: about 4.7 : 1. */
 export const BANNER_WIDE: Size = { width: 2400, height: 510 };
-/** Banner, tablet (27.11.2026): the desktop's own 80 : 17 at 1600 px — a
- *  tablet file of its own, or the desktop file in the same shape. */
-export const BANNER_TABLET: Size = { width: 1600, height: 340 };
+/** Banner, tablet (04.12.2026): 5 : 4 by default — its own file, else the
+ *  phone file, else the desktop file, always in a 5 : 4 frame … */
+export const BANNER_TABLET: Size = { width: 1350, height: 1080 };
+/** …or the desktop's 80 : 17 at 1600 px, chosen per banner in „Edytuj stronę” (crop.tr). */
+export const BANNER_TABLET_WIDE: Size = { width: 1600, height: 340 };
 /** Banner, phone: square by default (the phone file, or without one the
  *  desktop file cropped) … */
 export const BANNER_PHONE: Size = { width: 1080, height: 1080 };
@@ -97,12 +99,12 @@ export const BANNER_PHONE_5_4: Size = { width: 1080, height: 864 };
 /** The banner's frame per device — phone / tablet / desktop. */
 export const BANNER_FRAME = { phone: BANNER_PHONE, tablet: BANNER_TABLET, wide: BANNER_WIDE } as const;
 /**
- * THE BANNERS' OWN BREAKPOINTS (27.11.2026) — tablet from 768 px, desktop from
- * 1280 px (Tailwind's md / xl). Only the three promo banners use them: their
- * frame, the file the browser picks, the clip's source, the editor's preview.
- * Every other picture on the page keeps 640 / 1024.
+ * THE BANNERS' OWN BREAKPOINTS — tablet from 768 px, desktop from 1024 px
+ * (04.12.2026; Tailwind's md / lg — was 1280 / xl). Only the three promo
+ * banners use them: their frame, the file the browser picks, the clip's
+ * source, the editor's preview. Tailwind's own breakpoints are unchanged.
  */
-export const BANNER_BREAKPOINTS = { tablet: 768, desktop: 1280 } as const;
+export const BANNER_BREAKPOINTS = { tablet: 768, desktop: 1024 } as const;
 /** A sample PRODUCT PHOTO (an input, not a result). */
 export const SAMPLE_PHOTO: Size = { width: 1200, height: 1200 };
 
@@ -249,10 +251,13 @@ const ba = (n: number, item: string, name: string, industry: Industry): BeforeAf
 export const BEFORE_AFTER: readonly BeforeAfterDef[] = [
   ba(1, "ecommerce.thumbnail", "thumbnail", "home_garden"),
   ba(2, "retouch", "retouch", "beauty"),
-  ba(3, "ecommerce.context", "context", "pets"),
-  ba(4, "ecommerce.packshot", "packshot", "tools"),
+  // 04.12.2026: bound by what each tile SHOWS (its stored name), not by its
+  // place — ba3 / ba6 show Packshot (retouch), ba4 a Miniaturka. The i18n
+  // `from` keys (context / packshot / whiteBg) stay: they carry the names.
+  ba(3, "retouch", "context", "pets"),
+  ba(4, "ecommerce.thumbnail", "packshot", "tools"),
   ba(5, "generator", "grovshot", "fashion"),
-  ba(6, "white_bg", "whiteBg", "automotive"),
+  ba(6, "retouch", "whiteBg", "automotive"),
 ];
 
 /* ── 4 / 6 / 10. the banners ──────────────────────────────────────────────*/
@@ -287,7 +292,7 @@ const banner = (n: number, item: string, tone: number, kind: MediaKind = "image"
 export const PROMO_BANNERS = {
   first: banner(1, "generator", 0, "video"),
   second: banner(2, "custom", 1),
-  third: banner(3, "ecommerce.set", 2),
+  third: banner(3, "retouch", 2), // 04.12.2026: „Zrób packshot” (was Zestaw do oferty)
 } as const satisfies Record<string, PromoBannerDef>;
 
 /* ── 5. the showcase ──────────────────────────────────────────────────────*/
@@ -308,7 +313,8 @@ export type ShowcaseDef = {
 };
 
 export const SHOWCASE: ShowcaseDef = {
-  item: "retouch",
+  // 04.12.2026: „Wypróbuj narzędzie” opens the GrovShot generator (was Packshot).
+  item: "generator",
   ctaKey: "sellerHome.showcase.cta",
   visual: vid("homeMedia.showcase.visual", PORTRAIT_4_5),
   gallery: Array.from({ length: 12 }, (_, i) => img(`homeMedia.showcase.gallery.${i + 1}`, LANDSCAPE_4_3)),

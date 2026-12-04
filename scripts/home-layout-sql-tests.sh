@@ -123,5 +123,30 @@ check "…nor into the table directly" \
 check "the rollback (revoke from anon) closes it again" \
   "$("${PSQL[@]}" -c "revoke execute on function public.home_layout_published() from anon" >/dev/null; as_anon "select public.home_layout_published() is not null" | grep -c 'permission denied')" "1"
 
+# 0191 (04.12.2026): the stored layout's tool bindings — by id AND old value,
+# idempotent, one history row, nothing else touched.
+echo "0191 — tool bindings fixed in the stored layout"
+PROD='{"v":1,"seq":{"sessions":16,"showcase":12,"thumbnails":20,"beforeAfter":6},"sections":[{"id":"carousel"},{"id":"upload","hidden":true},{"id":"beforeAfter"},{"id":"promo3","item":"ecommerce.set"},{"id":"showcase"}],"beforeAfter":[{"n":1,"id":"ba-1","from":"thumbnail","item":"ecommerce.thumbnail","industry":"home_garden"},{"n":2,"id":"ba-2","from":"retouch","item":"retouch","industry":"beauty"},{"n":3,"id":"ba-3","from":"context","item":"ecommerce.context","industry":"pets"},{"n":4,"id":"ba-4","from":"packshot","item":"ecommerce.packshot","industry":"tools","hidden":true},{"n":5,"id":"ba-5","from":"grovshot","item":"generator","industry":"fashion"},{"n":6,"id":"ba-6","from":"whiteBg","item":"custom","industry":"automotive"}],"carousel":[{"id":"c-x","item":"retouch"}]}'
+q "update public.home_layout set doc = '$PROD'::jsonb where id = 'home'" >/dev/null
+before_rows=$(q "select count(*) from content_versions where target='layout'")
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0191_home_layout_tool_bindings.sql" >/dev/null
+check "ba-3 → retouch, ba-4 → ecommerce.thumbnail (its hidden flag kept); ba-6 an admin had changed (custom) is left alone" \
+  "$(q "select string_agg(e->>'id' || '=' || (e->>'item') || coalesce(':' || (e->>'hidden'), ''), ',' order by ord) from home_layout, jsonb_array_elements(doc->'beforeAfter') with ordinality x(e, ord)")" \
+  "ba-1=ecommerce.thumbnail,ba-2=retouch,ba-3=retouch,ba-4=ecommerce.thumbnail:true,ba-5=generator,ba-6=custom"
+check "promo3's stored old binding dropped (the new default applies); order, seq, n, from, industry and the other lists untouched" \
+  "$(q "select (doc->'sections'->3) = '{\"id\":\"promo3\"}'::jsonb and (doc->'seq') = '$PROD'::jsonb->'seq' and (doc->'carousel') = '$PROD'::jsonb->'carousel' and (select string_agg(s->>'id', ',' order by o) from jsonb_array_elements(doc->'sections') with ordinality y(s, o)) = 'carousel,upload,beforeAfter,promo3,showcase' and (doc->'beforeAfter'->2->>'from') = 'context' and (doc->'beforeAfter'->2->>'industry') = 'pets' and (doc->'beforeAfter'->2->>'n') = '3' from home_layout")" "t"
+check "one history row, its BEFORE the exact earlier document (reversible)" \
+  "$(( $(q "select count(*) from content_versions where target='layout'") - before_rows ))/$(q "select (before->'doc') = '$PROD'::jsonb and after->>'migration' = '0191' from content_versions where target='layout' order by created_at desc limit 1")" "1/t"
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0191_home_layout_tool_bindings.sql" >/dev/null
+check "a second run changes nothing and writes no history" "$(( $(q "select count(*) from content_versions where target='layout'") - before_rows ))" "1"
+
+# 0192 (04.12.2026): a banner's tablet shape in media_slots.crop.
+echo "0192 — media_crop_ok accepts the tablet shape"
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0192_banner_tablet_ratio.sql" >/dev/null
+"${PSQL[@]}" -c "set client_min_messages = warning;" -f "$M/0192_banner_tablet_ratio.sql" >/dev/null
+check "tr 80:17 / 5:4 accepted; 16:9, a number, an unknown key refused; the 0186 keys still accepted" \
+  "$(q "select string_agg(public.media_crop_ok(c::jsonb)::text, ',') from (values ('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":\"80:17\"}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":\"5:4\"}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":\"16:9\"}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"tr\":5}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"zz\":1}'),('{\"x\":1,\"y\":2,\"zoom\":1,\"pr\":\"5:4\",\"ov\":40,\"t\":{\"x\":1,\"y\":1,\"zoom\":1},\"m\":{\"x\":1,\"y\":1,\"zoom\":1}}')) v(c)")" \
+  "true,true,false,false,false,true"
+
 echo
 if [ "$fails" -eq 0 ]; then echo "All home layout SQL tests passed."; else echo "$fails FAILED"; exit 1; fi

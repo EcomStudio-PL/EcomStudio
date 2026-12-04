@@ -11072,10 +11072,10 @@
         "cta": "Prompt schreiben"
       },
       "3": {
-        "badge": "Angebotsset",
-        "title": "Ein komplettes Fotoset für ein Angebot",
-        "sub": "Einheitliche Aufnahmen deines Produkts von allen Seiten.",
-        "cta": "Set erstellen"
+        "badge": "Packshot",
+        "title": "Handyfoto. Studioqualität.",
+        "sub": "Sauberer Hintergrund, gleichmäßiges Licht und scharfe Details mit einem Klick.",
+        "cta": "Packshot erstellen"
       }
     },
     "showcase": {
@@ -11497,7 +11497,7 @@
         "tablet": "Tablet",
         "phone": "Telefon"
       },
-      "tabletHint": "Optionaler Hintergrund für Tablets (768–1279 px), Format {ratio}, empfohlen 1600 × 340 px. Ohne ihn zeigt ein Tablet den Desktop-Hintergrund.",
+      "tabletHint": "Optionaler Hintergrund für Tablets (768–1023 px), Format {ratio}. Empfohlen 1350 × 1080 px bei 5:4 oder 1600 × 340 px bei 80:17. Ohne ihn zeigt ein Tablet die Handy-Datei (bei 5:4) oder den Desktop-Hintergrund.",
       "phoneHint": "Optionaler Hintergrund für Telefone (unter 768 px), Format {ratio}. Ohne ihn zeigt ein Telefon den Desktop-Hintergrund, um den gewählten Punkt zugeschnitten.",
       "deviceInherits": "Keine eigene Datei — der Desktop-Hintergrund wird in diesem Format verwendet.",
       "phoneRatio": "Seitenverhältnis auf dem Telefon",
@@ -11512,7 +11512,11 @@
       "posterMake": "Aus dem ersten Bild erstellen",
       "posterFailed": "Aus dem ersten Bild konnte kein Poster erstellt werden. Wähle ein Poster aus der Bibliothek.",
       "posterMissing": "Kein Poster — bis das Video lädt, bleibt das Feld leer.",
-      "posterMissingTile": "Kein Poster — bei reduzierter Bewegung zeigt die Kachel kein Bild. Erstelle es aus dem ersten Bild oder wähle eines aus der Bibliothek."
+      "posterMissingTile": "Kein Poster — bei reduzierter Bewegung zeigt die Kachel kein Bild. Erstelle es aus dem ersten Bild oder wähle eines aus der Bibliothek.",
+      "tabletRatio": "Form auf dem Tablet",
+      "tabletRatio54": "5:4 (Standard, 1350 × 1080)",
+      "tabletRatioWide": "Wie Desktop 80:17 (1600 × 340)",
+      "tabletInheritsPhone": "Keine Tablet-Datei — das Tablet zeigt die Handy-Datei, zentriert und auf 5:4 zugeschnitten."
     },
     "library": {
       "title": "Mediathek",
@@ -12320,6 +12324,53 @@
         "too_large": "Zu viel Inhalt auf den Karten.",
         "bad_items": "Zu viele Zeilen in einer Gruppe (höchstens 20).",
         "generic": "Die Plankarten haben die Prüfung nicht bestanden."
+      }
+    },
+    "cta": {
+      "title": "Buttons (CTA)",
+      "open": "Buttons",
+      "formTitle": "Button: {name}",
+      "sub": "Text, Ziel und Sichtbarkeit der Buttons der Seite. Ein ausgeblendeter Button blendet seinen Abschnitt nicht aus.",
+      "target": "Ziel: {target}",
+      "hiddenChip": "Button ausgeblendet",
+      "customLink": "Eigener Link",
+      "customText": "Eigener Text",
+      "sectionHidden": "Abschnitt ausgeblendet",
+      "visible": "Für Kunden sichtbar",
+      "visibleHint": "Ein ausgeblendeter Button hinterlässt keine Lücke. Er bleibt hier aufgeführt und lässt sich jederzeit wiederherstellen.",
+      "text": "Button-Text",
+      "textHint": "Leer = Text der Seite: „{text}“ (wie andere Texte bearbeitbar).",
+      "link": "Button-Link",
+      "linkTool": "Werkzeug",
+      "linkUrl": "Eigene Adresse",
+      "search": "Werkzeug suchen…",
+      "current": "Aktuelle Werkzeuge",
+      "historical": "historisch",
+      "historicalGroup": "Historisch (ersetzt)",
+      "hiddenTool": "für Kunden ausgeblendet",
+      "toolHint": "Standard: {name}.",
+      "urlHint": "Eine Adresse in GrovBase (/…) oder eine vollständige https://-Adresse. Die Adresse einer Werkzeugseite folgt der Sichtbarkeit dieses Werkzeugs.",
+      "urlTool": "Diese Adresse öffnet das Werkzeug: {name}.",
+      "badUrl": "Ungültige Adresse. Erlaubt: ein Pfad, der mit / beginnt, oder eine https://-Adresse.",
+      "badText": "Der Text enthält unzulässige Zeichen oder ist zu lang.",
+      "hiddenWarn": "Dieses Werkzeug ist derzeit für Kunden ausgeblendet. Der Button wird nicht angezeigt.",
+      "toolHiddenTile": "Dieses Werkzeug ist derzeit für Kunden ausgeblendet. Die Kachel wird nicht angezeigt.",
+      "reset": "Standard wiederherstellen",
+      "resetDone": "Standard-Button wiederhergestellt",
+      "saved": "Button gespeichert",
+      "n": {
+        "promo1": "Banner 1",
+        "promo2": "Banner 2",
+        "promo3": "Banner 3",
+        "showcase": "Präsentation",
+        "thumbnails": {
+          "head": "Thumbnails — Überschrift",
+          "gallery": "Thumbnails — unter der Galerie"
+        },
+        "sessions": {
+          "studio": "Sessions — Studio",
+          "outdoor": "Sessions — Outdoor"
+        }
       }
     }
   },

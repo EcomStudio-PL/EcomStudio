@@ -11072,10 +11072,10 @@
         "cta": "Napisz prompt"
       },
       "3": {
-        "badge": "Zestaw do oferty",
-        "title": "Komplet zdjęć do jednej oferty",
-        "sub": "Spójne ujęcia produktu z każdej strony.",
-        "cta": "Stwórz zestaw"
+        "badge": "Packshot",
+        "title": "Zdjęcie z telefonu. Jakość ze studia.",
+        "sub": "Czyste tło, równe światło i ostre detale jednym kliknięciem.",
+        "cta": "Zrób packshot"
       }
     },
     "showcase": {
@@ -11501,7 +11501,7 @@
         "tablet": "Tablet",
         "phone": "Telefon"
       },
-      "tabletHint": "Opcjonalne tło dla tabletów (768–1279 px), kadr {ratio}, zalecane 1600 × 340 px. Bez niego tablet pokaże tło desktopowe.",
+      "tabletHint": "Opcjonalne tło dla tabletów (768–1023 px), kadr {ratio}. Zalecane 1350 × 1080 px przy 5:4 albo 1600 × 340 px przy 80:17. Bez niego tablet pokaże plik z telefonu (przy 5:4) albo tło desktopowe.",
       "phoneHint": "Opcjonalne tło dla telefonów (poniżej 768 px), kadr {ratio}. Bez niego telefon pokaże tło desktopowe przycięte wokół wybranego punktu.",
       "deviceInherits": "Brak osobnego pliku — używane jest tło desktopowe w tym kadrze.",
       "phoneRatio": "Proporcja na telefonie",
@@ -11516,7 +11516,11 @@
       "posterMake": "Utwórz z pierwszej klatki",
       "posterFailed": "Nie udało się utworzyć postera z pierwszej klatki. Wybierz poster z biblioteki.",
       "posterMissing": "Brak postera — do czasu załadowania wideo widać puste pole.",
-      "posterMissingTile": "Brak postera — przy ograniczonym ruchu kafel nie pokaże obrazu. Utwórz go z pierwszej klatki lub wybierz z biblioteki."
+      "posterMissingTile": "Brak postera — przy ograniczonym ruchu kafel nie pokaże obrazu. Utwórz go z pierwszej klatki lub wybierz z biblioteki.",
+      "tabletRatio": "Kształt na tablecie",
+      "tabletRatio54": "5:4 (domyślny, 1350 × 1080)",
+      "tabletRatioWide": "Jak desktop 80:17 (1600 × 340)",
+      "tabletInheritsPhone": "Brak pliku na tablet — tablet pokazuje plik z telefonu, wyśrodkowany i przycięty do 5:4."
     },
     "library": {
       "title": "Biblioteka mediów",
@@ -12324,6 +12328,53 @@
         "too_large": "Za dużo treści na kartach.",
         "bad_items": "Za dużo pozycji w grupie (najwyżej 20).",
         "generic": "Karty planów nie przeszły weryfikacji."
+      }
+    },
+    "cta": {
+      "title": "Przyciski (CTA)",
+      "open": "Przyciski",
+      "formTitle": "Przycisk: {name}",
+      "sub": "Tekst, cel i widoczność przycisków strony. Ukrycie przycisku nie ukrywa sekcji.",
+      "target": "Cel: {target}",
+      "hiddenChip": "Przycisk ukryty",
+      "customLink": "Własny link",
+      "customText": "Własny tekst",
+      "sectionHidden": "Sekcja ukryta",
+      "visible": "Widoczny dla klientów",
+      "visibleHint": "Ukryty przycisk nie zostawia pustego miejsca. Zostaje tutaj — możesz go przywrócić w każdej chwili.",
+      "text": "Tekst przycisku",
+      "textHint": "Puste = tekst strony: „{text}” (edytowalny jak inne teksty).",
+      "link": "Link przycisku",
+      "linkTool": "Narzędzie",
+      "linkUrl": "Własny adres",
+      "search": "Szukaj narzędzia…",
+      "current": "Aktualne narzędzia",
+      "historical": "historyczne",
+      "historicalGroup": "Historyczne (zastąpione)",
+      "hiddenTool": "ukryte dla klientów",
+      "toolHint": "Domyślnie: {name}.",
+      "urlHint": "Adres w GrovBase (/…) albo pełny adres https://. Adres strony narzędzia podlega widoczności tego narzędzia.",
+      "urlTool": "Ten adres otwiera narzędzie: {name}.",
+      "badUrl": "Nieprawidłowy adres. Dozwolone: ścieżka zaczynająca się od / albo adres https://.",
+      "badText": "Tekst zawiera niedozwolone znaki albo jest za długi.",
+      "hiddenWarn": "To narzędzie jest obecnie ukryte dla klientów. Przycisk nie będzie wyświetlany.",
+      "toolHiddenTile": "To narzędzie jest obecnie ukryte dla klientów. Kafelek nie będzie wyświetlany.",
+      "reset": "Przywróć domyślne",
+      "resetDone": "Przywrócono domyślny przycisk",
+      "saved": "Zapisano przycisk",
+      "n": {
+        "promo1": "Baner 1",
+        "promo2": "Baner 2",
+        "promo3": "Baner 3",
+        "showcase": "Prezentacja",
+        "thumbnails": {
+          "head": "Miniaturki — nagłówek",
+          "gallery": "Miniaturki — pod galerią"
+        },
+        "sessions": {
+          "studio": "Sesje — studio",
+          "outdoor": "Sesje — plener"
+        }
       }
     }
   },

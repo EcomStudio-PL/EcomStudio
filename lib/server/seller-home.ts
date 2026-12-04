@@ -21,7 +21,7 @@ import { sellable } from "@/lib/server/stripe-pricing";
 import { getToolsLayout } from "@/lib/server/tool-layout";
 import { customModels, getUsableModels, toClientModel } from "@/lib/ai/router";
 import { menuBadge, menuVisible, routeReachable, type MenuBadge } from "@/lib/features";
-import { catalogItem } from "@/lib/tool-cards";
+import { CATALOG_ITEMS, catalogItem } from "@/lib/tool-cards";
 import { itemBadge, itemReachable } from "@/lib/tool-layout";
 import { CATEGORIES, categoryGates, categoryHref, findCategory } from "@/lib/categories";
 import { FASHION_TOOLS } from "@/lib/fashion-tools";
@@ -99,6 +99,8 @@ export type SellerHomeData = {
    *  marked, instead of left out (never for a customer, never in the
    *  "look as a customer" preview — viewerIsAdmin is false there). */
   editing: boolean;
+  /** Edit mode only: whether a customer is offered each tool (the editor's warnings). */
+  customerTools?: Record<string, boolean>;
   /** A visitor on the public page ("/", /start): no account behind it — the
    *  upload tile never asks for credits, "Powiadom mnie" opens sign-up. */
   guest?: boolean;
@@ -156,7 +158,7 @@ function statusOfBadge(badge: MenuBadge): ItemStatus | null {
  * switchboard — public reads). `viewer` and `banners` are promises so the
  * private reads of /home still run beside these, never after them.
  */
-export type HomeCatalogue = Pick<SellerHomeData, "items" | "uploadTools" | "toolSlots" | "soon" | "banners" | "slots" | "homeSlots" | "isAdmin" | "layout" | "editing">;
+export type HomeCatalogue = Pick<SellerHomeData, "items" | "uploadTools" | "toolSlots" | "soon" | "banners" | "slots" | "homeSlots" | "isAdmin" | "layout" | "editing" | "customerTools">;
 
 async function loadHomeCatalogue(
   supabase: Client,
@@ -318,6 +320,16 @@ async function loadHomeCatalogue(
     if (s && (s.status !== "disabled" || isAdmin)) items[k] = isAdmin && !customerOffered(k, s) ? { ...s, customerHidden: true } : s;
   }
 
+  // „Edytuj stronę” only: which tools a CUSTOMER is offered, every one the
+  // editor can bind a button or tile to — its tool lists say „ukryte dla
+  // klientów” before anything is saved (04.12.2026). Nothing for anyone else.
+  const customerTools: Record<string, boolean> | undefined = editing
+    ? Object.fromEntries([...CATALOG_ITEMS.map((i) => i.key), ...CATEGORIES.map((c) => `cat:${c.key}`)].map((k) => {
+      const s = itemState(k);
+      return [k, Boolean(s) && customerOffered(k, s!)];
+    }))
+    : undefined;
+
   /* ── admin card pictures for the tools on the page ──────────────────── */
 
   const wanted: Record<string, string> = {};
@@ -365,6 +377,7 @@ async function loadHomeCatalogue(
     isAdmin,
     layout: homeLayout.layout,
     editing,
+    ...(customerTools ? { customerTools } : {}),
   };
 }
 
