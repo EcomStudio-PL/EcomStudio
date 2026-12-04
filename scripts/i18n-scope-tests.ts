@@ -252,6 +252,9 @@ const adminEntries = all.filter(isAdmin);
  */
 const APP_SCOPED_SUBTREES = [
   join(ROOT, "components/home/product-surface.tsx"),
+  // 04.12.2026: the `app` homepage is now the customer's Start in the guest
+  // shell — "/" and /start render this file, which requests the scope itself.
+  join(ROOT, "components/seller-home/public-home.tsx"),
   // The public cennik (/plany) wears the same bar and speaks the same scope.
   join(ROOT, "components/plan/pricing-surface.tsx"),
   // THE CUSTOMER APP'S CHROME: app/(app)/layout.tsx renders it for every

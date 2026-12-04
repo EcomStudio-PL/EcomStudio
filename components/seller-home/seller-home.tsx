@@ -16,7 +16,11 @@ import { ComingSoon } from "./coming-soon";
 import { SellerChannelModal } from "./seller-modal";
 
 /**
- * THE SIGNED-IN START — /home only.
+ * THE START — /home for a customer, and (04.12.2026) the public front door:
+ * "/" when the CMS `app` page is the homepage, and /start. ONE view
+ * (SellerHomeView) for both; the visitor's copy is
+ * components/seller-home/public-home.tsx — the same sections, layout and
+ * media slots, read without an account (loadPublicSellerHome).
  *
  * A wide, picture-first studio page, by default in exactly this order (an
  * admin may hide or reorder sections in „Edytuj stronę” — lib/home-layout.ts,
@@ -45,8 +49,8 @@ import { SellerChannelModal } from "./seller-modal";
  * clip`) and never vertically, so the halo fades out instead of being cut.
  *
  * The header, the bottom navigation, the drawer and "Zgłoś błąd / zaproponuj
- * zmianę" are the (app) layout's, unchanged; the public "/" and /start keep
- * rendering components/home/product-home.tsx. Pictures, clips and their sizes
+ * zmianę" are the (app) layout's, unchanged; a visitor gets the app's guest
+ * shell (components/public-tools/guest-shell.tsx). Pictures, clips and their sizes
  * are lib/seller-home-config.ts; availability and prices are read through
  * lib/server/seller-home.ts.
  */
@@ -78,7 +82,7 @@ export function SellerHomeView({ data, t, locale }: {
   // leaves no wrapper and no gap behind (lib/home-layout.ts: the one rule).
   const draw: Record<HomeSectionId, () => ReactNode> = {
     carousel: () => ToolCarousel({ data, t, locale }),
-    upload: () => <UploadTile tools={data.uploadTools} defaultTool={defaultTool} balance={data.balance} pro={data.pro} />,
+    upload: () => <UploadTile tools={data.uploadTools} defaultTool={defaultTool} balance={data.balance} pro={data.pro} guest={data.guest} />,
     beforeAfter: () => BeforeAfterRow({ data, t, home, locale }),
     // An admin-scheduled campaign for this placement, when there is one —
     // in the banner zone, never above the carousel.
@@ -92,7 +96,7 @@ export function SellerHomeView({ data, t, locale }: {
     sessions: () => SessionsSection({ data, t, home }),
     featured: () => FeaturedTools({ data, t, locale }),
     promo3: () => PromoBanner({ def: PROMO_BANNERS.third, items, t, home, item: sectionItem(data.layout, "promo3") }),
-    soon: () => (data.soon.length > 0 ? <ComingSoon keys={data.soon} saved={data.interests} /> : null),
+    soon: () => (data.soon.length > 0 ? <ComingSoon keys={data.soon} saved={data.interests} guest={data.guest} /> : null),
   };
 
   // The layout's order; a hidden section is simply not drawn — except in

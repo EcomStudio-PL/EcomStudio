@@ -51,11 +51,15 @@ const GLOW =
  * it): with Retusz selected the tile is a door — "Utwórz" opens /retusz and
  * the tile says the photo is added there. Nothing pretends to carry it.
  */
-export function UploadTile({ tools, defaultTool, balance, pro }: {
+export function UploadTile({ tools, defaultTool, balance, pro, guest = false }: {
   tools: UploadToolView[];
   defaultTool: UploadToolKey | null;
   balance: number;
   pro: ProOfferView | null;
+  /** A visitor (the public "/"): no balance to check — the photo goes to the
+   *  tool's own screen, which keeps it in the browser and asks for an account
+   *  only when Generate is pressed (Public Tools). */
+  guest?: boolean;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -127,7 +131,7 @@ export function UploadTile({ tools, defaultTool, balance, pro }: {
     if (!tool || busy) return;
     if (!handoff) { setBusy(true); router.push(tool.href); return; }
     // Not even one image is affordable: say so before asking for a photo.
-    if (cannotAfford(balance, tool.credits)) { setNoCredits(true); return; }
+    if (!guest && cannotAfford(balance, tool.credits)) { setNoCredits(true); return; }
     if (!file) { inputRef.current?.click(); return; }
     stashHomeUpload(file, tool.href);
     setBusy(true);
@@ -241,8 +245,8 @@ export function UploadTile({ tools, defaultTool, balance, pro }: {
       <ToolPills tools={tools} selected={tool?.key ?? null} />
       <Samples tool={tool} onPick={pickSample} />
 
-      <NoCreditsModal open={noCredits} onClose={() => setNoCredits(false)} balance={balance}
-        perImage={tool?.credits ?? null} pro={pro} />
+      {!guest && <NoCreditsModal open={noCredits} onClose={() => setNoCredits(false)} balance={balance}
+        perImage={tool?.credits ?? null} pro={pro} />}
     </section>
   );
 }

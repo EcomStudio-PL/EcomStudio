@@ -3159,7 +3159,11 @@
     "label.faqEndHint": "Instagram und Messenger erscheinen nur, wenn sie auf der Kontaktseite eingerichtet sind.",
     "label.faqEndTitle": "Titel der Kachel",
     "label.faqEndCta": "Schaltfläche",
-    "label.faqEndUrl": "Adresse der Schaltfläche"
+    "label.faqEndUrl": "Adresse der Schaltfläche",
+    "appPage": {
+      "title": "Diese Seite ist das Dashboard — gemeinsam mit /home",
+      "body": "Abschnitte, Banner, Bilder, Videos, Texte, Reihenfolge und Sichtbarkeit bearbeitest du im visuellen Editor („Startseite / Dashboard“). Eine Änderung erscheint sofort auf der öffentlichen Seite und im Kunden-Dashboard. Die Blöcke unten werden auf dieser Seite nicht angezeigt."
+    }
   },
   "insp": {
     "title": "Inspirationen",
@@ -12344,7 +12348,7 @@
       "actions": "Aktionen"
     },
     "page": {
-      "home": "Startseite",
+      "home": "Startseite / Dashboard",
       "plans": "Preise und Tarife",
       "tools": "Werkzeugkatalog",
       "tool": "Werkzeug: {name}"
@@ -12444,6 +12448,9 @@
     "unavailable": {
       "title": "Der visuelle Editor ist noch nicht verfügbar",
       "body": "Der Datenbank fehlen noch die Tabellen des Editors (Migration 0141). Die Seiten funktionieren unverändert; der Editor schaltet sich nach der Migration von selbst ein — ohne erneutes Deployment."
+    },
+    "pageSub": {
+      "home": "Gemeinsame Inhalte der öffentlichen Startseite und des Kunden-Dashboards"
     }
   },
   "toolGuide": {

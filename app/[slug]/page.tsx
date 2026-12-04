@@ -16,7 +16,8 @@ import { collectMediaUrls, loadMediaIndex } from "@/lib/server/cms-media";
 import { loadLiveData } from "@/lib/server/cms-data";
 import { getPlatformAccess } from "@/lib/server/platform-access";
 import { pageMetadata, RESERVED_SLUGS } from "@/lib/server/cms-page";
-import { ProductSurface } from "@/components/home/product-surface";
+import { PublicSellerHome } from "@/components/seller-home/public-home";
+import { guestPreviewActive } from "@/lib/server/public-tools-flag";
 import { getActiveHomepage } from "@/lib/server/homepage";
 import { loadSlots } from "@/lib/server/media-slots";
 import { isContactPageType, topicFromParam } from "@/lib/contact-page";
@@ -121,9 +122,14 @@ export default async function CmsPage({ params, searchParams }: PageProps) {
   // browser that cached a permanent redirect would keep sending people to "/".
   // The query string travels with it — a campaign's utm_* and the sign-in
   // dialog's own ?auth=…&next=… must not be dropped on the way.
+  // 04.12.2026: the page itself is the customer's Start (SellerHomeView) —
+  // a visitor's copy here, and a signed-in customer goes to /home, which is
+  // the same page with their account in it (see app/page.tsx).
   if (page?.kind === "app") {
     if ((await getActiveHomepage())?.slug === slug) redirect(withQuery("/", await searchParams));
-    return <ProductSurface />;
+    const asGuest = user ? await guestPreviewActive() : false;
+    if (user && !asGuest) redirect("/home");
+    return <PublicSellerHome preview={asGuest} />;
   }
 
   const visible = page?.blocks.filter((b) => b.visible) ?? [];

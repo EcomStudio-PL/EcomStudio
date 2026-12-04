@@ -198,10 +198,14 @@ check("the old dashboard's components are deleted",
 check("the Start keeps its availability gate", /FeatureGate feature="home"/.test(code("app/(app)/home/layout.tsx")));
 const slugPage = code("app/[slug]/page.tsx");
 const rootPage = code("app/page.tsx");
+// 04.12.2026 (intentional update): the app page no longer renders the older
+// ProductSurface — "/" and /start render the customer's Start
+// (PublicSellerHome → SellerHomeView in the guest shell). The surface they
+// share is still ONE component; only its name changed.
 check("/start (a CMS page of kind app) renders the same surface",
-  /page\?\.kind === "app"/.test(slugPage) && /<ProductSurface \/>/.test(slugPage));
+  /page\?\.kind === "app"/.test(slugPage) && /<PublicSellerHome preview=\{asGuest\} \/>/.test(slugPage));
 check("\"/\" renders the same surface when the app page is the homepage",
-  /target\?\.kind === "app"\) return <ProductSurface \/>/.test(rootPage));
+  /target\?\.kind === "app"\) \{/.test(rootPage) && /<PublicSellerHome preview=\{asGuest\} \/>/.test(rootPage));
 const surface = code("components/home/product-surface.tsx");
 check("one loader, one body: both scopes render ProductHome from homeModel",
   (surface.match(/<ProductHome /g) ?? []).length === 1 && /homeModel\(availability, isAdmin, layout\)/.test(surface));

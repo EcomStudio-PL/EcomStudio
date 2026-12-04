@@ -3159,7 +3159,11 @@
     "label.faqEndHint": "Instagram and Messenger appear only when they are configured on the contact page.",
     "label.faqEndTitle": "Tile title",
     "label.faqEndCta": "Button",
-    "label.faqEndUrl": "Button address"
+    "label.faqEndUrl": "Button address",
+    "appPage": {
+      "title": "This page is the Dashboard — shared with /home",
+      "body": "Its sections, banners, images, videos, texts, order and visibility are edited in the Visual editor („Homepage / Dashboard”). One change appears at once on the public page and in the customer dashboard. The blocks below are not shown on this page."
+    }
   },
   "insp": {
     "title": "Inspirations",
@@ -12344,7 +12348,7 @@
       "actions": "Actions"
     },
     "page": {
-      "home": "Start page",
+      "home": "Homepage / Dashboard",
       "plans": "Pricing and plans",
       "tools": "Tool catalogue",
       "tool": "Tool: {name}"
@@ -12444,6 +12448,9 @@
     "unavailable": {
       "title": "The visual editor isn’t available yet",
       "body": "The database doesn’t have the editor’s tables yet (migration 0141). Pages work as before; the editor turns on by itself once the migration is applied — no redeploy needed."
+    },
+    "pageSub": {
+      "home": "Shared content of the public homepage and the customer dashboard"
     }
   },
   "toolGuide": {

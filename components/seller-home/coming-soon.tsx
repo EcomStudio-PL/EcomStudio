@@ -5,6 +5,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { toast } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { registerInterestAction } from "@/app/actions/seller-home";
+import { useOptionalAuthDialog } from "@/components/auth/auth-dialog-context";
 import { interestLabelKey, type InterestKey } from "@/lib/seller-home-config";
 
 /**
@@ -12,19 +13,25 @@ import { interestLabelKey, type InterestKey } from "@/lib/seller-home-config";
  * signed-in seller's interest in one click (their account e-mail is already
  * known — nothing to type). Saved rows come from the server, so "Zapisano ✓"
  * is still there after a reload; a repeat click is a no-op.
+ *
+ * A VISITOR (the public "/") has no account to record it on: the button opens
+ * the existing sign-up dialog instead, and nothing is sent to the server.
  */
-export function ComingSoon({ keys, saved }: {
+export function ComingSoon({ keys, saved, guest = false }: {
   /** Modules still not live (the server drops any that went live). */
   keys: InterestKey[];
   saved: InterestKey[];
+  guest?: boolean;
 }) {
   const { t } = useI18n();
+  const auth = useOptionalAuthDialog();
   const [done, setDone] = useState<Set<InterestKey>>(() => new Set(saved));
   const [busy, setBusy] = useState<InterestKey | null>(null);
   const [, start] = useTransition();
   const [announce, setAnnounce] = useState("");
 
   const notify = (key: InterestKey) => {
+    if (guest) { auth?.open("register", "/home"); return; }
     if (done.has(key) || busy) return;
     setBusy(key);
     start(async () => {

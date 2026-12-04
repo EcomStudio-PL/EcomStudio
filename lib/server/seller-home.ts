@@ -99,13 +99,16 @@ export type SellerHomeData = {
    *  marked, instead of left out (never for a customer, never in the
    *  "look as a customer" preview — viewerIsAdmin is false there). */
   editing: boolean;
+  /** A visitor on the public page ("/", /start): no account behind it — the
+   *  upload tile never asks for credits, "Powiadom mnie" opens sign-up. */
+  guest?: boolean;
 };
 
 function emptyData(): SellerHomeData {
   return {
     balance: 0, items: {}, uploadTools: [], toolSlots: {}, channel: null, askChannel: false,
     interests: [], soon: [], pro: null, banners: [], slots: new Map(), isAdmin: false,
-    layout: defaultHomeLayout(), editing: false,
+    layout: defaultHomeLayout(), editing: false, guest: false,
   };
 }
 
@@ -141,64 +144,58 @@ function statusOfBadge(badge: MenuBadge): ItemStatus | null {
   return null;
 }
 
-export async function loadSellerHome(supabase: Client, user: {
-  id: string; email_confirmed_at?: string | null; created_at?: string;
-}): Promise<SellerHomeData> {
-  const [workspace, profile] = await Promise.all([
-    getCurrentWorkspace(supabase, user.id),
-    getProfile(supabase, user.id),
-  ]);
-  if (!workspace || !profile) return emptyData();
+/**
+ * THE PAGE'S CATALOGUE — everything that is the same for every viewer of the
+ * same role: the tools' states and prices, the layout, the section pictures.
+ * Shared by the signed-in /home (loadSellerHome) and the public "/" and
+ * /start (loadPublicSellerHome, 04.12.2026), so the two pages cannot drift.
+ *
+ * `reader` is the client the model / tool / price reads go through: the
+ * customer's own session on /home, the server's guest reader (0157) on the
+ * public page. `supabase` is the request's own client (availability, layout,
+ * switchboard — public reads). `viewer` and `banners` are promises so the
+ * private reads of /home still run beside these, never after them.
+ */
+export type HomeCatalogue = Pick<SellerHomeData, "items" | "uploadTools" | "toolSlots" | "soon" | "banners" | "slots" | "homeSlots" | "isAdmin" | "layout" | "editing">;
 
+async function loadHomeCatalogue(
+  supabase: Client,
+  reader: Client,
+  viewerP: Promise<{ isAdmin: boolean; editing: boolean }>,
+  bannersP: Promise<LiveBanner[]>,
+): Promise<HomeCatalogue> {
   const [
-    wallet, availability, isAdmin, catalogue, modelOptions, usable, engineRows, keyed,
-    retouch, retouchConfigured, retouchOutputs, fashion, fashionAvail, planRow, activeSub,
-    generationCount, interestRows, surveyRow, bonusConfig, offer, campaignStart, banners, layout, thumbnail, homeLayout, edit,
+    availability, viewer, catalogue, modelOptions, usable, engineRows, keyed,
+    retouch, retouchConfigured, retouchOutputs, fashion, fashionAvail, banners, layout, thumbnail, homeLayout,
   ] = await Promise.all([
-    getWallet(supabase, workspace.id),
     getAvailabilityMap(supabase),
-    viewerIsAdmin(supabase),
-    toolCatalogue(supabase),
-    conceptModelOptions(supabase),
+    viewerP,
+    toolCatalogue(reader),
+    conceptModelOptions(reader),
     // Własny prompt's own model list — exactly what /generator opens on.
-    getUsableModels(supabase),
+    getUsableModels(reader),
     // The same engine check the workflow page makes (k/[cat]/[wf]/page.tsx):
     // an active planner provider that actually holds a credential.
-    supabase.from("ai_providers").select("id").eq("active", true).in("slug", ["openai", "google"]),
-    supabase.rpc("providers_with_credentials"),
-    retouchModel(supabase),
-    engineToolConfigured(supabase, "retouch", false),
+    reader.from("ai_providers").select("id").eq("active", true).in("slug", ["openai", "google"]),
+    reader.rpc("providers_with_credentials"),
+    retouchModel(reader),
+    engineToolConfigured(reader, "retouch", false),
     // Workflow ON: one photo yields (and is priced for) the workflow's count —
     // the same figure the Retusz screen multiplies by.
-    engineOutputsPerRun(supabase, "retouch"),
-    fashionModel(supabase),
-    Promise.all(FASHION_TOOLS.map(async (f) => [f.key, await fashionToolAvailable(supabase, f.toolKey), await engineOutputsPerRun(supabase, f.toolKey)] as const)),
-    supabase.from("subscription_plans")
-      .select("id, name, price_cents, monthly_credits, bonus_credits, currency, stripe_price_id_monthly, stripe_price_monthly_cents, stripe_sync_status, active")
-      .eq("slug", "pro").eq("active", true).maybeSingle(),
-    // The same "already subscribed" read /plan makes.
-    supabase.from("subscriptions").select("id").eq("workspace_id", workspace.id).eq("status", "active").limit(1),
-    // "New seller" = no generation at all in this workspace — counted.
-    supabase.from("generations").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id),
-    supabase.from("feature_interest").select("feature_key").eq("user_id", user.id),
-    supabase.from("onboarding_survey_responses").select("answer")
-      .eq("user_id", user.id).eq("question_key", "sales_channels")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    getBonusConfig(supabase),
-    readOffer(supabase, user.id),
-    getCampaignStart(supabase),
-    loadBanners(supabase, "dashboard"),
+    engineOutputsPerRun(reader, "retouch"),
+    fashionModel(reader),
+    Promise.all(FASHION_TOOLS.map(async (f) => [f.key, await fashionToolAvailable(reader, f.toolKey), await engineOutputsPerRun(reader, f.toolKey)] as const)),
+    bannersP,
     // The switchboard's "Narzędzia" flag: an item an operator took off /tools
     // is not offered here either.
     getToolsLayout(supabase),
     // Miniaturka runs its own pipeline: whether it can run, and the price of
     // its composition (Retusz is an option the screen prices on its own).
-    readThumbnailState(supabase, { retouch: false }).catch(() => null),
+    readThumbnailState(reader, { retouch: false }).catch(() => null),
     // The page's own arrangement (0170) — the default when none is stored.
     readHomeLayout(supabase),
-    iceEditSession(),
   ]);
-  const editing = isAdmin && edit?.path === "/home";
+  const { isAdmin, editing } = viewer;
 
   /* ── per-item facts ─────────────────────────────────────────────────── */
 
@@ -353,6 +350,56 @@ export async function loadSellerHome(supabase: Client, user: {
   });
   const uploadTools = withSampleSlots(arranged, homeSlots);
 
+  // A module that is live (no badge, reachable) is no longer "coming".
+  const soon = INTEREST_KEYS.filter((k) => menuBadge(availability, INTEREST_GATES[k]) !== null
+    || !routeReachable(availability, INTEREST_GATES[k], false));
+
+  return {
+    items,
+    uploadTools,
+    toolSlots,
+    soon,
+    banners,
+    slots,
+    ...(homeSlots ? { homeSlots } : {}),
+    isAdmin,
+    layout: homeLayout.layout,
+    editing,
+  };
+}
+
+export async function loadSellerHome(supabase: Client, user: {
+  id: string; email_confirmed_at?: string | null; created_at?: string;
+}): Promise<SellerHomeData> {
+  const [workspace, profile] = await Promise.all([
+    getCurrentWorkspace(supabase, user.id),
+    getProfile(supabase, user.id),
+  ]);
+  if (!workspace || !profile) return emptyData();
+
+  const viewer = Promise.all([viewerIsAdmin(supabase), iceEditSession()])
+    .then(([isAdmin, edit]) => ({ isAdmin, editing: isAdmin && edit?.path === "/home" }));
+  const [
+    catalogue, wallet, planRow, activeSub, generationCount, interestRows, surveyRow, bonusConfig, offer, campaignStart,
+  ] = await Promise.all([
+    loadHomeCatalogue(supabase, supabase, viewer, loadBanners(supabase, "dashboard")),
+    getWallet(supabase, workspace.id),
+    supabase.from("subscription_plans")
+      .select("id, name, price_cents, monthly_credits, bonus_credits, currency, stripe_price_id_monthly, stripe_price_monthly_cents, stripe_sync_status, active")
+      .eq("slug", "pro").eq("active", true).maybeSingle(),
+    // The same "already subscribed" read /plan makes.
+    supabase.from("subscriptions").select("id").eq("workspace_id", workspace.id).eq("status", "active").limit(1),
+    // "New seller" = no generation at all in this workspace — counted.
+    supabase.from("generations").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id),
+    supabase.from("feature_interest").select("feature_key").eq("user_id", user.id),
+    supabase.from("onboarding_survey_responses").select("answer")
+      .eq("user_id", user.id).eq("question_key", "sales_channels")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    getBonusConfig(supabase),
+    readOffer(supabase, user.id),
+    getCampaignStart(supabase),
+  ]);
+
   /* ── the seller ─────────────────────────────────────────────────────── */
 
   // Unknown count (read failed) → treated as "not new": the question is
@@ -372,9 +419,6 @@ export async function loadSellerHome(supabase: Client, user: {
   });
 
   const interests = (interestRows.data ?? []).map((r) => r.feature_key).filter(isInterestKey);
-  // A module that is live (no badge, reachable) is no longer "coming".
-  const soon = INTEREST_KEYS.filter((k) => menuBadge(availability, INTEREST_GATES[k]) !== null
-    || !routeReachable(availability, INTEREST_GATES[k], false));
 
   /* ── the no-credits offer ───────────────────────────────────────────── */
 
@@ -390,20 +434,35 @@ export async function loadSellerHome(supabase: Client, user: {
   } : null;
 
   return {
+    ...catalogue,
     balance: wallet?.balance ?? 0,
-    items,
-    uploadTools,
-    toolSlots,
     channel: storedChannel ?? surveyChannel,
     askChannel,
     interests,
-    soon,
     pro,
-    banners,
-    slots,
-    ...(homeSlots ? { homeSlots } : {}),
-    isAdmin,
-    layout: homeLayout.layout,
-    editing,
+    guest: false,
   };
+}
+
+/**
+ * THE SAME PAGE FOR A VISITOR — "/" (the CMS `app` page) and /start.
+ *
+ * The catalogue exactly as /home builds it, asked as a customer would be
+ * (no admin pass, no edit mode) through the server's guest reader (0157) for
+ * models and prices; nothing of an account: no wallet (a visitor is never
+ * shown a balance, real or invented), no plan offer, no interests, no channel
+ * question, no scheduled campaigns (app_banners is a signed-in read). With no
+ * server token the reader is the anonymous client: the tools then read as
+ * unavailable rather than guessing a price. A failed read never takes the
+ * front door down — it renders the layout with nothing offered.
+ */
+export async function loadPublicSellerHome(supabase: Client, reader: Client | null): Promise<SellerHomeData> {
+  const visitor = Promise.resolve({ isAdmin: false, editing: false });
+  try {
+    const catalogue = await loadHomeCatalogue(supabase, reader ?? supabase, visitor, Promise.resolve([]));
+    return { ...emptyData(), ...catalogue, guest: true };
+  } catch (e) {
+    console.error("public home: catalogue unavailable", e instanceof Error ? e.message : e);
+    return { ...emptyData(), layout: (await readHomeLayout(supabase)).layout, guest: true };
+  }
 }

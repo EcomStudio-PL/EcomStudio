@@ -48,13 +48,20 @@ async function previewAuthSeed(): Promise<AuthDialogSeed> {
   return { access: { desktop, mobile }, registration };
 }
 
-export async function GuestShell({ preview, children }: { preview: boolean; children: React.ReactNode }) {
+export async function GuestShell({ preview, scoped = true, children }: {
+  preview: boolean;
+  /** false: the caller already wrapped this subtree in the `app` scope
+   *  (components/seller-home/public-home.tsx, a public route's own app
+   *  surface) — not serialised a second time. */
+  scoped?: boolean;
+  children: React.ReactNode;
+}) {
   const supabase = await createClient();
-  const [{ dict }, { dict: appDict }, availability, layout, popularity, searchTags, seed, access] = await Promise.all([
+  const [{ dict }, appScope, availability, layout, popularity, searchTags, seed, access] = await Promise.all([
     getDictionary(),
     // The app's namespaces on a visitor's page, scoped to this subtree — the
     // same as the signed-in layout sends (see lib/i18n/scopes.ts).
-    getScopedDictionary("app"),
+    scoped ? getScopedDictionary("app") : Promise.resolve(null),
     getAvailabilityMap(supabase),
     getToolsLayout(supabase),
     readToolPopularity(supabase),
@@ -63,8 +70,7 @@ export async function GuestShell({ preview, children }: { preview: boolean; chil
     getPlatformAccess(supabase),
   ]);
   const t = makeT(dict);
-  return (
-    <I18nScope dict={appDict}>
+  const shell = (
       <DrawerProvider>
         <div className="app-shell flex min-h-dvh w-full min-w-0 flex-col" data-guest-shell={preview ? "preview" : "visitor"}>
           {preview && <GuestPreviewBar />}
@@ -108,6 +114,6 @@ export async function GuestShell({ preview, children }: { preview: boolean; chil
           <CustomerBottomNav availability={availability} guest />
         </div>
       </DrawerProvider>
-    </I18nScope>
   );
+  return appScope ? <I18nScope dict={appScope.dict}>{shell}</I18nScope> : shell;
 }

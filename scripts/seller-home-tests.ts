@@ -114,7 +114,11 @@ section("1. THE PUBLIC PAGE, /start, /dashboard, THE HEADER AND THE SHELL ARE UN
 const FROZEN: readonly [string, string][] = [
   // Public pages V1: the launch branch now hands LaunchPage the site footer
   // (getGlobalSections + getNavPages, one <SiteFooter>); /home untouched.
-  ["app/page.tsx", "9c4f5cb7c6c28a6e24e75b93625bdd00093d481145cb3d03bf9b5aee853bfc28"],
+  // 04.12.2026 unified homepage: the `app` branch renders PublicSellerHome
+  // (the customer's SellerHomeView in the guest shell) instead of
+  // ProductSurface; a signed-in visitor goes to /home. Launch / CMS branches
+  // untouched — reviewed.
+  ["app/page.tsx", "ca3736ac5ebbe3b9e985b71d1c8273220988b1107234d88d4df2a0ab8816dd9a"],
   // O nas V2: a CMS page with about_* sections reads their media slots and
   // where its start button leads (one read each, none on any other page),
   // and takes its share image from the about.seo.og slot; /start untouched.
@@ -131,7 +135,10 @@ const FROZEN: readonly [string, string][] = [
   // open the app, renders the SAME BlockRenderer content inside AppChrome
   // (variant "page") instead of the public header; a visitor's page is the
   // same markup as before (the content is only hoisted into a constant).
-  ["app/[slug]/page.tsx", "1dbfa9d2d6415f6bbb6a6b32b557d93b93bb5ab6b9e08acfe1b62e9139c53050"],
+  // 04.12.2026 unified homepage: the `app` page (/start, when not the
+  // homepage) renders PublicSellerHome, a signed-in visitor goes to /home;
+  // the forward to "/" and every other branch unchanged — reviewed.
+  ["app/[slug]/page.tsx", "b373a809f79df46ff3ae85d60b2f4a68b9ca6898f00fabbf923579825a182f66"],
   ["lib/home-sections.ts", "d2a57f246d437d09545d3020943b613183e5c77668ebb4fd7122f612ad68cdb9"],
   ["lib/home-picks.ts", "c01b282598d0c5bff6768dee3bbf2f43429ba72ecf1ea3f040df41d274910fc6"],
   ["components/home/card-art.tsx", "b7c8b8bba3317e7fe64e9b9f29acfb11c7d91756a957416b4846a10a3b1b2faa"],
@@ -273,7 +280,25 @@ check("/home requires a session (middleware's protected paths)", isProtectedPath
 check("/dashboard still forwards to /home", /redirect\("\/home"\)/.test(code("app/(app)/dashboard/page.tsx")));
 const homePage = code("app/(app)/home/page.tsx");
 check("/home renders the seller home, not the public surface", /<SellerHome \/>/.test(homePage) && !/ProductSurface|ProductHome/.test(homePage));
-check("/start and \"/\" still render the shared public surface", /<ProductSurface \/>/.test(code("app/[slug]/page.tsx")) && /<ProductSurface \/>/.test(code("app/page.tsx")));
+// 04.12.2026 (intentional update): "/" and /start no longer render the older
+// ProductSurface — they render the SAME SellerHomeView as /home, in the guest
+// shell, and send a signed-in customer to /home. The old assertion checked the
+// split this update removes.
+check("/start and \"/\" render the customer's Start for a visitor (PublicSellerHome), never ProductSurface",
+  /<PublicSellerHome preview=\{asGuest\} \/>/.test(code("app/[slug]/page.tsx")) && /<PublicSellerHome preview=\{asGuest\} \/>/.test(code("app/page.tsx"))
+  && !/ProductSurface/.test(code("app/[slug]/page.tsx") + code("app/page.tsx")));
+check("…a signed-in customer (not previewing as a guest) is sent to /home",
+  /if \(visitor && !asGuest\) redirect\("\/home"\)/.test(code("app/page.tsx")) && /if \(user && !asGuest\) redirect\("\/home"\)/.test(code("app/[slug]/page.tsx")));
+{
+  const pub = code("components/seller-home/public-home.tsx");
+  check("…the public copy is SellerHomeView inside GuestShell, fed by loadPublicSellerHome through the guest reader",
+    /<GuestShell preview=\{preview\} scoped=\{false\}>/.test(pub) && /getScopedDictionary\("app"\)/.test(pub) && /<SellerHomeView /.test(pub) && /loadPublicSellerHome\(supabase, guestReadClient\(\)\)/.test(pub));
+  const loader = code("lib/server/seller-home.ts");
+  const pubFn = loader.slice(loader.indexOf("export async function loadPublicSellerHome"));
+  check("…and that loader reads no account: no wallet, workspace, profile, subscription, banner or admin read",
+    !/getWallet|getCurrentWorkspace|getProfile|subscriptions|loadBanners|viewerIsAdmin|iceEditSession/.test(pubFn)
+    && /isAdmin: false, editing: false/.test(pubFn) && /guest: true/.test(pubFn));
+}
 check("the seller home mounts no header, nav or feedback button of its own (the layout's stay)",
   !/MegaTopbar|CustomerBottomNav|FeedbackCTA|CustomerDrawer/.test(body));
 
@@ -748,8 +773,12 @@ check("the sentence is per tool (no prompt implied where the tool needs none); t
   UPLOAD_TOOLS.every((u) => u.leadKey.startsWith("sellerHome.upload.lead.")) && UPLOAD_LEAD_DEFAULT === "sellerHome.upload.lead.default");
 check("validates every file with the shared intake (MIME + 10 MB) before holding it",
   /acceptFiles\(list, HOME_LIMITS, 1\)/.test(upload) && /ALLOWED_MIME, ext: null, maxBytes: MAX_FILE_BYTES, maxFiles: 1/.test(upload));
-check("„Utwórz”: no credits → the no-credits dialog; no photo → the picker; else hand over once and open the tool",
-  /if \(cannotAfford\(balance, tool\.credits\)\) \{ setNoCredits\(true\); return; \}/.test(upload)
+// 04.12.2026: the balance check is skipped for a visitor (`guest`, the public
+// "/"), who has no balance — the tool's own screen keeps the photo locally and
+// asks for an account on Generate. A customer's tile is unchanged.
+check("„Utwórz”: no credits → the no-credits dialog (a customer; a visitor has no balance to check); no photo → the picker; else hand over once and open the tool",
+  /if \(!guest && cannotAfford\(balance, tool\.credits\)\) \{ setNoCredits\(true\); return; \}/.test(upload)
+  && /\{!guest && <NoCreditsModal /.test(upload)
   && /if \(!file\) \{ inputRef\.current\?\.click\(\); return; \}/.test(upload)
   && /stashHomeUpload\(file, tool\.href\);[\s\S]{0,40}setBusy\(true\);[\s\S]{0,30}router\.push\(tool\.href\)/.test(upload));
 check("…Retusz: „Utwórz” only opens /retusz — nothing stashed, the tile says the photo is added there",
@@ -858,7 +887,9 @@ check("…a Moda workflow that is not a Moda tool (the street session) is a mana
 check("…customers never see a switched-off item; admins see it, marked", /s\.status !== "disabled" \|\| isAdmin/.test(loader));
 check("prices are each tool's own (one click as its screen shows it) — none typed into the config",
   /unitPrice\(genModel/.test(loader) && /retouchPrice\(retouch/.test(loader) && /fashionPrice\(fashion/.test(loader)
-  && /engineOutputsPerRun\(supabase, "retouch"\)/.test(loader)
+  // 04.12.2026: the catalogue reads through `reader` (the customer's own
+  // client on /home, the guest reader on "/") — the same helper and tool.
+  && /engineOutputsPerRun\(reader, "retouch"\)/.test(loader)
   && !/\bcredits?\s*:/.test(config) && !/pricing|price_cents|perCredit|creditCost/.test(config));
 check("the PRO offer goes to checkout only when Stripe would sell it and no plan is live",
   /sellable\(plan, "monthly"\)/.test(loader) && /\(activeSub\.data \?\? \[\]\)\.length === 0/.test(loader));
