@@ -10,11 +10,10 @@ export type RegistrationFormConfig = {
    *  verify — the form simply renders without the widget. */
   captchaSiteKey: string;
   fields: RegistrationConfig;
-  /** Credits a NEW account actually receives at signup — the number the DB
-   *  trigger grants, read from the same function it calls. One source of
-   *  truth: the dialog's subtitle and its benefits list both render this, so
-   *  they cannot disagree with each other or with the wallet. It is NOT the
-   *  72-hour welcome bonus, which is a separate, larger, claimable grant. */
+  /** 0195 (05.12.2026): nothing is granted at signup any more. This is the
+   *  welcome survey bonus (app_settings.welcome_bonus — the admin config, the
+   *  same row claim_welcome_bonus freezes on the offer), shown as "after
+   *  verification and a short survey". 0 when the bonus is off or unreadable. */
   signupCredits: number;
 };
 
@@ -34,15 +33,18 @@ export async function registrationFormConfig(): Promise<RegistrationFormConfig> 
     const [{ data }, registration, credits] = await Promise.all([
       supabase.rpc("captcha_site_key"),
       getRegistrationConfig(supabase),
-      supabase.rpc("get_welcome_credits"),
+      // Publicly readable settings row (RLS settings_select_public); the
+      // get_welcome_credits() RPC is not executable by anon/authenticated.
+      supabase.from("app_settings").select("value").eq("key", "welcome_bonus").maybeSingle(),
     ]);
-    const granted = Number(credits.data);
+    const bonus = (credits.data?.value ?? null) as { active?: unknown; amount?: unknown } | null;
+    const granted = !credits.error && bonus?.active === true ? Number(bonus.amount) : 0;
     return {
       captchaSiteKey: data ?? "",
       fields: registration.signup,
       // A number we could not read is not shown at all — better a sentence
       // without a figure than a figure that is wrong.
-      signupCredits: Number.isFinite(granted) && granted > 0 ? granted : 0,
+      signupCredits: Number.isFinite(granted) && granted > 0 ? Math.floor(granted) : 0,
     };
   } catch {
     // No captcha rather than no signup: the server action still enforces

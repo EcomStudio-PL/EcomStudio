@@ -18,7 +18,8 @@
   `welcome_survey_bonus` ledger entry, closes it — a new workspace or a new campaign does not reopen it),
   required survey questions re-checked in SQL (`missing_answer`), amount taken from the offer row, never from
   the request. `ensure_welcome_bonus_offer` never opens a second offer after a claim.
-- `get_welcome_credits()` now returns the bonus amount (what the registration form may promise),
+- `get_welcome_credits()` now returns the bonus amount; the registration form reads the same
+  `welcome_bonus` row (publicly readable settings, no new grants) and shows "Odbierz 10 … po weryfikacji…",
   `user_defaults.welcome_credits` = 0, Free `monthly_credits` = 0.
 - Copy PL/EN/DE: "Odbierz 10 darmowych kredytów po weryfikacji konta i wypełnieniu krótkiej ankiety."; Free plan
   card "Darmowe kredyty po weryfikacji konta i krótkiej ankiecie"; "bez miesięcznych kredytów".
