@@ -42,16 +42,20 @@
  *                 Card data never touches this origin either way — it goes from
  *                 Stripe's iframe to Stripe. Allowing these hosts does not widen
  *                 what GrovBase can read; it lets Stripe's own frame exist.
+ *  - Meta Pixel (0194, off until an admin enables it, and only after marketing
+ *                 cookie consent): fbevents.js from connect.facebook.net
+ *                 (script-src) reporting to www.facebook.com/tr (connect-src;
+ *                 its image fallback is covered by img-src https:).
  * Realtime websockets are not used (no .channel() anywhere), so no wss:.
  */
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com https://js.stripe.com",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com https://js.stripe.com https://connect.facebook.net",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.stripe.com",
+  "connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.stripe.com https://connect.facebook.net https://www.facebook.com",
   // 'self' is here for the CMS builder: the page preview is this app's own
   // preview route in an iframe, which is the only way a preview can answer a
   // media query the way a real 375px phone does. A container scaled with a
