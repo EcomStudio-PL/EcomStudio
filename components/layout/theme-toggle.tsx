@@ -17,11 +17,15 @@ import { cn } from "@/lib/utils";
  * two themes; a legacy "system" preference is light (04.12.2026,
  * ThemeColorSync stores it as such).
  */
-export function ThemeToggle({ size = "sm" }: {
+export function ThemeToggle({ size = "sm", compact = false }: {
   /** `md` is the 44px touch form the mobile drawer's bottom bar uses, so the
    *  theme pill, the flag button and "Wyloguj się" are one height — and that
    *  height is a target a thumb can actually hit. */
   size?: "sm" | "md";
+  /** The same pill, a little narrower below 640px — a visitor's phone bar
+   *  (04.12.2026: the public header), where the pill sits beside „Załóż
+   *  konto”. From `sm` up it is exactly the `sm` pill. */
+  compact?: boolean;
 }) {
   const { resolvedTheme, setTheme } = useTheme();
   const { t } = useI18n();
@@ -29,7 +33,7 @@ export function ThemeToggle({ size = "sm" }: {
   useEffect(() => setMounted(true), []);
   const md = size === "md";
   // Reserve the pill's own size before mount, so the bar does not jump.
-  if (!mounted) return <div className={md ? "h-11 w-[84px]" : "h-9 w-[62px]"} />;
+  if (!mounted) return <div className={md ? "h-11 w-[84px]" : compact ? "h-8 w-[54px] sm:h-9 sm:w-[62px]" : "h-9 w-[62px]"} />;
   const dark = resolvedTheme === "dark";
 
   return (
@@ -38,7 +42,7 @@ export function ThemeToggle({ size = "sm" }: {
         "inline-flex shrink-0 items-center border p-0.5",
         md
           ? "h-11 rounded-2xl border-[rgb(var(--line)/0.14)] bg-[rgb(var(--ink)/0.04)]"
-          : "h-9 rounded-full border-line bg-sunken/50",
+          : cn("rounded-full border-line bg-sunken/50", compact ? "h-8 sm:h-9" : "h-9"),
       )}>
       {([["dark", Moon], ["light", Sun]] as const).map(([mode, Icon]) => {
         const active = mode === (dark ? "dark" : "light");
@@ -50,7 +54,7 @@ export function ThemeToggle({ size = "sm" }: {
             onClick={() => setTheme(mode)}
             className={cn(
               "flex items-center justify-center transition-colors duration-200",
-              md ? "h-10 w-[38px] rounded-xl" : "h-8 w-[30px] rounded-full",
+              md ? "h-10 w-[38px] rounded-xl" : cn("rounded-full", compact ? "h-7 w-[26px] sm:h-8 sm:w-[30px]" : "h-8 w-[30px]"),
               // In the drawer's bottom row the active half is lit rather than
               // merely raised: at that size a one-step background change was
               // not enough to say which theme you are in.

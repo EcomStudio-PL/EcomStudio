@@ -3,6 +3,7 @@ import { ArrowUp } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { AuthLink } from "@/components/auth/auth-link";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { FOOTER_GROUPS, lt, type CmsBlockContent, type CmsItem, type FooterGroup } from "@/lib/cms";
 import type { GlobalSections, NavPage, PublicSite } from "@/lib/server/public-site";
 import {
@@ -102,6 +103,9 @@ export function SiteHeader({ global, nav, locale, t, showAuth, signedIn }: Shell
         </nav>
 
         <div className="ml-auto flex items-center gap-1.5">
+          {/* The same light / dark pill as the app's bar (one theme system:
+              next-themes), beside the doors in; compact on a phone. */}
+          <ThemeToggle compact />
           {signedIn ? (
             <Link href="/dashboard"
               className="brand-gradient whitespace-nowrap rounded-xl px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90">

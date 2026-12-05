@@ -262,7 +262,10 @@ export function MegaTopbar({ name, email, credits, plan, isAdmin = false, navAdm
         {/* Mobile search icon — the palette opens as a full overlay. */}
         <div className="lg:hidden"><CommandPalette isAdmin={isAdmin} navAdmin={seesRestricted} availability={avail} popular={popularTools} searchTags={searchTags} localOnly={guest} iconOnly /></div>
 
-        <div className="hidden sm:block"><ThemeToggle /></div>
+        {/* A visitor has no drawer to find it in: the pill stays on the phone
+            bar too, beside „Załóż konto” (compact below sm). A member's phone
+            keeps it in the drawer, as before. */}
+        <div className={guest ? "block" : "hidden sm:block"}><ThemeToggle compact={guest} /></div>
 
         {guest ? (
           /* THE TWO DOORS IN.
