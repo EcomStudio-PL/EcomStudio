@@ -4,7 +4,7 @@ import {
   Coins, Landmark, Rocket, LifeBuoy, Settings, Shield, Users, Building2, Cpu, Wrench,
   ScrollText, SlidersHorizontal, Wand2, BarChart3, Layers, Globe,
   FolderOpen, Lightbulb, MessageSquare, Mail, Send,
-  Gift, DoorOpen, ClipboardList,
+  Gift, DoorOpen, ClipboardList, Megaphone,
 } from "lucide-react";
 
 /** Single source of truth for app navigation. Client drawer, desktop
@@ -117,6 +117,8 @@ export const ADMIN_NAV: readonly NavGroup[] = [
     // with source = LP Powitalna (migration 0097). One list, one place to read
     // it. /admin/waitlist redirects to that list, pre-filtered.
     { href: "/admin/inspirations", key: "inspirations", icon: Lightbulb },
+    // Meta Pixel & Conversions API (05.12.2026, 0194) — off until an admin configures it.
+    { href: "/admin/marketing", key: "marketingIntegrations", icon: Megaphone },
   ]},
   { key: "system", items: [
     { href: "/admin/settings/access", key: "access", icon: DoorOpen },

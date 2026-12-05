@@ -11,6 +11,9 @@ import { SITE_ORIGIN } from "@/lib/site";
 import { AuthModalMount } from "@/components/auth/auth-modal-mount";
 import { ViewportLock } from "@/components/layout/viewport-lock";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
+import { ConsentGate, ConsentProvider } from "@/components/marketing/consent";
+import { MetaPixel } from "@/components/marketing/meta-pixel";
+import { metaPixelConfig } from "@/lib/server/meta/public-config";
 import { IceGate } from "@/components/ice/ice-gate";
 import { iceCookies } from "@/lib/server/ice/session";
 import "./globals.css";
@@ -115,6 +118,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // one of its cookies (an admin's) — a visitor's page is rendered exactly as
   // before, with no auth call and no editor code.
   const ice = await iceCookies();
+  // Meta Pixel (0194): null unless production + switched on by an admin.
+  const metaPixel = await metaPixelConfig();
   return (
     <html lang={locale} suppressHydrationWarning>
       <body className="font-sans">
@@ -139,21 +144,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 whichever page that is. It WRAPS the page because the links
                 that open it live inside the page — and opening has to be a
                 state change, not a navigation. */}
+            {/* COOKIE CONSENT (05.12.2026): the banner + „Ustawienia cookies”.
+                It wraps the page so any component can read the choice; GA4
+                and the Meta Pixel below load ONLY through its gates. */}
+            <ConsentProvider>
             <AuthModalMount>{children}</AuthModalMount>
             {/* One toaster for the whole app. Bottom-centred and, on a phone,
                 lifted clear of the dock — see components/ui/toaster.tsx. */}
             <AppToaster />
-            {/* GA4. Renders nothing and, without
-                NEXT_PUBLIC_GOOGLE_ANALYTICS_ID, emits nothing either — so a
-                local build and an unconfigured preview carry no tag at all.
-                Last in the tree because it is the only child here that is
-                purely a side effect. */}
-            <GoogleAnalytics />
+            {/* GA4 — only after an ANALYTICS consent (Polityka cookies: the
+                script is not loaded before it). Without
+                NEXT_PUBLIC_GOOGLE_ANALYTICS_ID it emits nothing either. */}
+            <ConsentGate category="analytics"><GoogleAnalytics /></ConsentGate>
+            {/* Meta Pixel — only after a MARKETING consent, on production,
+                while an admin has the integration on. */}
+            {metaPixel && <ConsentGate category="marketing"><MetaPixel config={metaPixel} /></ConsentGate>}
             {(ice.hint || ice.edits.length > 0) && (
               <Suspense fallback={null}>
                 <IceGate />
               </Suspense>
             )}
+            </ConsentProvider>
           </I18nProvider>
         </ThemeProvider>
       </body>

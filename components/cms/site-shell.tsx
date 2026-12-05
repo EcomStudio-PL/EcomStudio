@@ -171,6 +171,7 @@ export function MinimalFooter({ t }: { t: CmsT }) {
           <Link href="/regulamin" className="tap transition-colors hover:text-ink">{t("launch.terms")}</Link>
           <Link href="/polityka-prywatnosci" className="tap transition-colors hover:text-ink">{t("launch.privacyPage")}</Link>
           <Link href="/polityka-cookies" className="tap transition-colors hover:text-ink">{t("legal.cookiesShort")}</Link>
+          <a href="#ustawienia-cookies" className="tap transition-colors hover:text-ink">{t("legal.consent.settingsLink")}</a>
         </span>
       </div>
     </footer>
@@ -218,12 +219,16 @@ export function footerLinks(content: CmsBlockContent, nav: NavPage[], locale: st
     { label: t("launch.privacyPage"), url: "/polityka-prywatnosci", group: "legal" },
     { label: t("legal.cookiesShort"), url: "/polityka-cookies", group: "legal" },
   ];
+  // „Ustawienia cookies” (05.12.2026): the anchor reopens the consent settings
+  // on whatever page it is clicked (components/marketing/consent.tsx). Last in
+  // the column — after the documents and the other published legal pages.
+  const consent: FooterLink = { label: t("legal.consent.settingsLink"), url: "#ustawienia-cookies", group: "legal" };
   const fromPages: FooterLink[] = nav
     .filter((p) => p.navGroup && p.navGroup !== "main")
     .map((p) => ({ label: p.title, url: p.href ?? `/${p.slug}`, group: groupOf(p.navGroup ?? undefined) }));
   const seen = new Set<string>();
   const blog: FooterLink = { ...BLOG_LINK, group: "company" };
-  return [...authored, blog, ...legal, ...fromPages].filter((l) => {
+  return [...authored, blog, ...legal, ...fromPages, consent].filter((l) => {
     if (seen.has(l.url)) return false;
     seen.add(l.url);
     return true;

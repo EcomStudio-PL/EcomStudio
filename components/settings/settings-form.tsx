@@ -89,6 +89,13 @@ export function PreferencesForm() {
           <option value="dark">{t("settings.themes.dark")}</option>
         </Select>
       </div>
+      {/* Cookie consent (05.12.2026): the same settings dialog the footer opens. */}
+      <p className="text-[12px] leading-relaxed text-muted sm:col-span-2">
+        <a href="#ustawienia-cookies" className="font-medium text-accent underline-offset-2 hover:underline">
+          {t("legal.consent.settingsLink")}
+        </a>
+        {" — "}{t("legal.consent.settingsHint")}
+      </p>
     </div>
   );
 }

@@ -192,10 +192,10 @@ const FOOTER = SEED_GLOBALS.footer.content as unknown as CmsBlockContent;
       === JSON.stringify([["O nas", "/o-nas"], ["Kontakt", "/kontakt"], ["Cennik", "/plany"], ["GrovNews", "/blog"]]));
   check("Informacje column: the three documents first, then the other published legal pages",
     JSON.stringify(links.filter((l) => l.group === "legal").map((l) => l.url))
-      === JSON.stringify(["/regulamin", "/polityka-prywatnosci", "/polityka-cookies", "/umowa-powierzenia-danych"]));
+      === JSON.stringify(["/regulamin", "/polityka-prywatnosci", "/polityka-cookies", "/umowa-powierzenia-danych", "#ustawienia-cookies"]));
   const bare = footerLinks({}, [], "pl", makeT(DICTS.pl));
   check("with nothing configured the three documents are still there (and the blog link)",
-    JSON.stringify(bare.map((l) => l.url)) === JSON.stringify(["/blog", "/regulamin", "/polityka-prywatnosci", "/polityka-cookies"]));
+    JSON.stringify(bare.map((l) => l.url)) === JSON.stringify(["/blog", "/regulamin", "/polityka-prywatnosci", "/polityka-cookies", "#ustawienia-cookies"]));
   const enLinks = footerLinks(FOOTER, NAV, "en", makeT(DICTS.en));
   check("en: the authored links speak English (not the pages' Polish titles)",
     ["About us", "Contact", "Pricing", "Terms"].every((label) => enLinks.some((l) => l.label === label))

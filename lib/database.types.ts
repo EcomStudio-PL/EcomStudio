@@ -2621,6 +2621,57 @@ export type Database = {
         }
         Relationships: []
       }
+      meta_config: {
+        Row: {
+          capi_ready: boolean
+          enabled: boolean
+          events: Json
+          id: boolean
+          last_error: string | null
+          last_error_at: string | null
+          last_success_at: string | null
+          last_test_at: string | null
+          last_test_message: string | null
+          last_test_ok: boolean | null
+          pixel_id: string
+          test_event_code: string
+          test_mode: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: { id?: boolean }
+        Update: {
+          capi_ready?: boolean
+          enabled?: boolean
+          events?: Json
+          last_test_at?: string | null
+          last_test_message?: string | null
+          last_test_ok?: boolean | null
+          pixel_id?: string
+          test_event_code?: string
+          test_mode?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      meta_event_outbox: {
+        Row: {
+          attempts: number
+          channel: string
+          created_at: string
+          event_name: string
+          event_time: string
+          id: string
+          last_error: string | null
+          sent_at: string | null
+          status: string
+          test: boolean
+        }
+        Insert: { id?: string }
+        Update: { id?: string }
+        Relationships: []
+      }
       api_reserve_settings: {
         Row: {
           alert_repeat_hours: number
@@ -8006,6 +8057,23 @@ export type Database = {
       }
       plan_change_for_payment: { Args: { p_token: string; p_payment_id: string }; Returns: Json }
       plan_change_due: { Args: { p_token: string }; Returns: Json }
+      meta_public_config: { Args: Record<PropertyKey, never>; Returns: Json }
+      meta_consent_apply: {
+        Args: {
+          p_token: string; p_consent_id: string; p_user: string | null; p_analytics: boolean; p_marketing: boolean
+          p_version: string; p_source: string; p_attr: Json | null; p_log: boolean
+        }
+        Returns: string
+      }
+      meta_relay_enqueue: {
+        Args: {
+          p_token: string; p_event: string; p_event_id: string; p_user: string | null; p_workspace: string | null
+          p_consent_id: string | null; p_path: string; p_custom: Json; p_ctx: Json | null; p_browser: boolean
+        }
+        Returns: string
+      }
+      meta_outbox_claim: { Args: { p_token: string; p_limit: number }; Returns: Json }
+      meta_outbox_done: { Args: { p_token: string; p_results: Json }; Returns: number }
       api_reserve_sale_facts: {
         Args: { p_token: string; p_payment_id: string }
         Returns: Json

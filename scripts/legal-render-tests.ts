@@ -536,10 +536,13 @@ function main() {
     check("the minimal footer links the cookie policy after the two documents",
       (shell.match(/href="\/regulamin"[^\n]*\n[^\n]*href="\/polityka-prywatnosci"[^\n]*\n[^\n]*href="\/polityka-cookies"[^\n]*legal\.cookiesShort/g) ?? []).length === 1);
     for (const l of LOCALES) {
+      // Cookie consent (05.12.2026): "Ustawienia cookies" (#ustawienia-cookies)
+      // follows the documents — it opens the consent dialog, it is no document.
       const legal = footerLinks({}, [], l, tr(l)).filter((x) => x.group === "legal");
       check(`${l}: the site footer links the three documents, the cookie policy last, even with nothing configured`,
-        legal.map((x) => x.url).join() === "/regulamin,/polityka-prywatnosci,/polityka-cookies"
-        && legal[2]!.label === tr(l)("legal.cookiesShort"));
+        legal.map((x) => x.url).join() === "/regulamin,/polityka-prywatnosci,/polityka-cookies,#ustawienia-cookies"
+        && legal[2]!.label === tr(l)("legal.cookiesShort")
+        && legal[3]!.label === tr(l)("legal.consent.settingsLink"));
     }
 
     for (const d of LEGAL_DOCS) {

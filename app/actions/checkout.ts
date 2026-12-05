@@ -7,6 +7,8 @@ import {
   type CheckoutRequest, type QuoteResult, type BeginResult, type StatusResult,
 } from "@/lib/server/checkout";
 import { normaliseCode } from "@/lib/server/grovnews-billing";
+import { headers } from "next/headers";
+import { reportInitiateCheckout } from "@/lib/server/meta/checkout-event";
 
 /**
  * THE FOUR THINGS THE CHECKOUT PAGE MAY ASK THE SERVER FOR.
@@ -30,7 +32,7 @@ async function context() {
   if (!user) return null;
   const workspace = await getCurrentWorkspace(supabase, user.id);
   if (!workspace) return null;
-  return { supabase, workspace, email: user.email ?? null };
+  return { supabase, workspace, email: user.email ?? null, userId: user.id };
 }
 
 /**
@@ -95,7 +97,11 @@ export async function beginCheckoutAction(input: unknown): Promise<BeginResult> 
   if (!req) return { ok: false, reason: "unknown_package" };
   const ctx = await context();
   if (!ctx) return DENIED;
-  return beginCheckout(ctx.supabase, ctx.workspace, ctx.email, req);
+  const result = await beginCheckout(ctx.supabase, ctx.workspace, ctx.email, req);
+  // Meta Ads (0194): reported only for an ok result, with marketing consent,
+  // never awaited — the customer's answer is exactly the one above.
+  if (result.ok) reportInitiateCheckout(await headers(), ctx.userId, ctx.workspace.id, result);
+  return result;
 }
 
 /**
