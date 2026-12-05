@@ -122,7 +122,7 @@ export function FinanceEventsTable({ events, rate, t, locale, linkCustomers = tr
         const cost = e.api_cost_usd_micros;
         const pln = cost != null ? approxPln(microsToCents(cost), rate) : null;
         return [
-          <span key="d" className="whitespace-nowrap tabular-nums">{new Date(e.at).toLocaleString(locale)}</span>,
+          <span key="d" className="whitespace-nowrap tabular-nums">{new Date(e.at).toLocaleString(locale, { timeZone: "Europe/Warsaw" })}</span>,
           <span key="c" className="flex flex-wrap items-center gap-1.5">
             {linkCustomers
               ? <Link href={`/admin/finance?ws=${e.workspace_id}`} className="truncate text-accent hover:opacity-75">{e.user_email ?? e.workspace_id.slice(0, 8)}</Link>
@@ -192,7 +192,7 @@ export function CustomerFinance({ overview: o, pools, rate, t, locale, workspace
       } />
       <div className="grid grid-cols-2 gap-3 p-4 sm:gap-4 lg:grid-cols-4">
         <Stat label={t("admin.finance.pool.subscription")} value={pools ? credits(pools.subscription) : noData}
-          hint={pools?.nextExpiry ? t("admin.finance.poolExpires", { date: new Date(pools.nextExpiry).toLocaleDateString(locale) }) : undefined} />
+          hint={pools?.nextExpiry ? t("admin.finance.poolExpires", { date: new Date(pools.nextExpiry).toLocaleDateString(locale, { timeZone: "Europe/Warsaw" }) }) : undefined} />
         <Stat label={t("admin.finance.pool.topup")} value={pools ? credits(pools.topup + pools.topupLocked) : noData}
           hint={pools && pools.topupLocked > 0 ? t("admin.finance.poolLocked") : undefined} />
         <Stat label={t("admin.finance.pool.bonus")} value={pools ? credits(pools.bonus) : noData} hint={t("admin.finance.notSales")} />

@@ -22,6 +22,8 @@ export function formatDate(iso: string, locale: string) {
   return new Intl.DateTimeFormat(locale === "pl" ? "pl-PL" : locale === "de" ? "de-DE" : "en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
+    // 05.12.2026: shown in Warsaw time wherever it renders (Vercel servers run in UTC).
+    timeZone: "Europe/Warsaw",
   }).format(new Date(iso));
 }
 

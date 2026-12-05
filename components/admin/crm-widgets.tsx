@@ -79,7 +79,7 @@ export function CrmNotes({ userId, notes }: {
             <p className="whitespace-pre-wrap text-sm">{n.body}</p>
             <div className="mt-2 flex items-center gap-2 text-xs text-muted">
               {n.author && <span>{n.author}</span>}
-              <span>{new Date(n.created_at).toLocaleDateString("pl-PL")}</span>
+              <span>{new Date(n.created_at).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" })}</span>
               {n.reminder_date && <Badge tone="accent">⏰ {n.reminder_date}</Badge>}
               <span className="ml-auto flex gap-1">
                 <button type="button" disabled={pending} title={t("crm.pin")}

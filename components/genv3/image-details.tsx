@@ -143,7 +143,7 @@ export function ImageDetails({ items, index, onIndex, onClose, canRegenerate = t
   // result, so the tool is named — never the provider's model behind it.
   const isTool = item.operation === "image_retouch" || item.operation === "ecommerce_thumbnail";
   const dims = item.width && item.height ? `${item.width} × ${item.height}` : null;
-  const created = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short" })
+  const created = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Warsaw" })
     .format(new Date(item.createdAt)), [item.createdAt, locale]);
 
   /** The storage object's extension, for the rare answer with no

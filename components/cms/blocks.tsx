@@ -780,7 +780,10 @@ function renderBlock(block: CmsBlock, ctx: RenderContext, first: boolean): React
                 <p className="mt-2 font-display text-[1.9rem] font-semibold leading-none tracking-tight">
                   {p.priceCents === 0 ? "0 zł" : formatPrice(p.priceCents, p.currency)}
                 </p>
-                <p className="mt-1.5 text-xs text-muted">{t("plan.creditsMo", { n: formatCredits(p.monthlyCredits) })}</p>
+                <p className="mt-1.5 text-xs text-muted">
+                  {/* 0195: Free is an account status, not a monthly pool — its card names the one-off survey bonus. */}
+                  {p.priceCents === 0 ? t("plan.freeCredits") : t("plan.creditsMo", { n: formatCredits(p.monthlyCredits) })}
+                </p>
                 {p.description && <p className="mt-3 text-[13px] leading-relaxed text-muted">{p.description}</p>}
                 {p.features.length > 0 && (
                   <ul className="mt-4 space-y-1.5 text-[13px] text-muted">

@@ -164,7 +164,7 @@ export function LibraryBrowser({ first, locale, trialLocked = 0, unlockAssetId =
 
   const listKey = libraryKey({ type: shelf, fav: favOnly, order, size: pageSize });
   const key = libraryKey({ type: shelf, fav: favOnly, order, size: pageSize, page });
-  const fmt = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
+  const fmt = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Europe/Warsaw" }), [locale]);
 
   // The remembered size, read after mount (the server rendered the default).
   useEffect(() => {

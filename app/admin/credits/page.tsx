@@ -8,13 +8,13 @@ import { AdminTable } from "@/components/ui/admin-table";
 import { Badge } from "@/components/ui/badge";
 import { PackageManager } from "@/components/admin/package-editor";
 import { formatCredits, formatDate } from "@/lib/utils";
+import { startOfWarsawMonth } from "@/lib/timezone";
 
 export default async function AdminCredits() {
   const supabase = await createClient();
   const { dict, locale } = await getDictionary();
   const t = makeT(dict);
-  const monthStart = new Date();
-  monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const monthStart = startOfWarsawMonth();
   const [{ data: wallets }, { data: monthTx }, { data: txs }, { data: packages }] = await Promise.all([
     supabase.from("credit_wallets").select("balance"),
     supabase.from("credit_transactions").select("amount, type").gte("created_at", monthStart.toISOString()),

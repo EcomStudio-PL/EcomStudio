@@ -997,7 +997,7 @@ export function GenerationGallery({
                   </span>
                 </span>
                 <span className="hidden shrink-0 text-[11px] tabular-nums text-faint sm:block">
-                  {new Date(item.createdAt).toLocaleDateString()}
+                  {new Date(item.createdAt).toLocaleDateString(undefined, { timeZone: "Europe/Warsaw" })}
                 </span>
               </button>
               <TrialLockButton trial={item.trial} onUnlock={() => trialUnlock.start(item, "gallery")} className="h-9 w-9" />

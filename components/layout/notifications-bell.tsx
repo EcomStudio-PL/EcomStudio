@@ -78,7 +78,7 @@ export function NotificationsBell({ initial }: { initial?: BellPayload }) {
   const anyUnread = bell.unread > 0 || bell.activity.some((n) => !n.read_at);
   const list = tab === "important" ? bell.important : bell.activity;
   const badge = bell.unread > 9 ? "9+" : String(bell.unread);
-  const fmt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
+  const fmt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Warsaw" });
 
   function toggle() {
     const next = !open;

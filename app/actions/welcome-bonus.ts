@@ -69,6 +69,8 @@ export async function claimWelcomeBonusAction(
       }
       if (result.error === "expired") return { ok: false, error: "expired" };
       if (result.error === "no_offer") return { ok: false, error: "no_offer" };
+      // 0195: the database re-checks the required answers itself.
+      if (result.error === "missing_answer") return { ok: false, error: "missing_answer", missing: (result as { missing?: string }).missing };
       return { ok: false, error: "generic" };
     }
 

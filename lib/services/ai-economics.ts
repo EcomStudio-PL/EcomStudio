@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { billingFrom, type BillingConfig } from "@/lib/images/pricing";
+import { startOfWarsawDay } from "@/lib/timezone";
 
 type Client = SupabaseClient<Database>;
 
@@ -117,11 +118,7 @@ export type PeriodKey = keyof typeof PERIODS;
 
 /** Start of a period. `today` means midnight, not "24 hours ago". */
 export function periodStart(period: PeriodKey, now = new Date()): Date {
-  if (period === "today") {
-    const d = new Date(now);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }
+  if (period === "today") return startOfWarsawDay(now);
   return new Date(now.getTime() - PERIODS[period] * 86_400_000);
 }
 

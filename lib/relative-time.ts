@@ -1,3 +1,4 @@
+import { warsawDayKey } from "@/lib/timezone";
 /**
  * "5 min temu" — one implementation, used by the dashboard, the CRM and the
  * mailbox.
@@ -47,9 +48,8 @@ export function relativeParts(when: Date | string, now: Date = new Date()): Rela
   // "wczoraj" and 30 hours ago can be "2 dni", because an operator reads these
   // as dates, not as durations. Inside the first day the hour count stays —
   // "9 godz. temu" is more precise than "wczoraj" and never wrong.
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startOfThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime();
-  const days = Math.round((startOfToday - startOfThen) / 86_400_000);
+  // Calendar days in Warsaw (05.12.2026), the same on the UTC server and in any browser.
+  const days = Math.round((Date.parse(warsawDayKey(now)) - Date.parse(warsawDayKey(then))) / 86_400_000);
 
   if (days <= 1) return { unit: "yesterday", value: 0 };
   if (days < 7) return { unit: "days", value: days };

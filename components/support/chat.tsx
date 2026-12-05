@@ -42,7 +42,7 @@ export function ChatThread({ threadId, messages, staffSide, closed }: {
                 mine ? "brand-gradient text-white" : "bg-raised")}>
                 <p className="whitespace-pre-wrap text-sm">{m.body}</p>
                 <p className={cn("mt-1 text-[10px]", mine ? "text-white/70" : "text-faint")}>
-                  {m.is_staff ? t("chat.staff") : t("chat.you")} · {new Date(m.created_at).toLocaleString("pl-PL")}
+                  {m.is_staff ? t("chat.staff") : t("chat.you")} · {new Date(m.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}
                 </p>
               </div>
             </div>

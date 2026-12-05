@@ -121,7 +121,7 @@ export function PlanChangeDialog({ planId, period, view, onClose }: {
     onClose();
   }, [phase, onClose]);
 
-  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
+  const date = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Warsaw" });
 
   return (
     <Modal open onClose={phase.k === "confirming" || phase.k === "waiting" ? () => undefined : abandon} title={t("pricing.change.title")} wide portal>
@@ -141,7 +141,7 @@ export function PlanChangeDialog({ planId, period, view, onClose }: {
         <div className="space-y-5">
           <Summary quote={phase.quote} date={date} />
           {phase.k === "quote" && (
-            <p className="text-xs text-muted">{t("pricing.change.validUntil", { time: new Date(phase.expiresAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })}</p>
+            <p className="text-xs text-muted">{t("pricing.change.validUntil", { time: new Date(phase.expiresAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw" }) })}</p>
           )}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="ghost" onClick={onClose} disabled={phase.k === "confirming"}>{t("common.cancel")}</Button>
@@ -296,7 +296,7 @@ export function PendingPlanChange({ view, planName }: { view: PlanChangeView; pl
   const [error, setError] = useState(false);
   const p = view.pending;
   if (!p) return null;
-  const when = p.effectiveAt ? new Date(p.effectiveAt).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : "";
+  const when = p.effectiveAt ? new Date(p.effectiveAt).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Warsaw" }) : "";
   const cancel = async () => {
     setBusy(true);
     const res = await cancelPlanChangeAction(p.id).catch(() => ({ ok: false }));

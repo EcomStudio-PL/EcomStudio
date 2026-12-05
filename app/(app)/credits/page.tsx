@@ -6,6 +6,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/t";
 import { getCurrentWorkspace } from "@/lib/services/workspace";
 import { getWallet, getTransactions } from "@/lib/services/credits";
+import { startOfWarsawMonth } from "@/lib/timezone";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -37,9 +38,7 @@ export default async function CreditsPage({ searchParams }: {
   if (!workspace) redirect("/home");
   const wallet = await getWallet(supabase, workspace.id);
   const txs = wallet ? await getTransactions(supabase, wallet.id) : [];
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const monthStart = startOfWarsawMonth();
   const usedThisMonth = txs
     .filter((tx) => tx.amount < 0 && new Date(tx.created_at) >= monthStart)
     .reduce((s, tx) => s + Math.abs(tx.amount), 0);

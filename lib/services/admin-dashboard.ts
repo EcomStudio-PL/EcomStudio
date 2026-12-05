@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { startOfWarsawDay, warsawDayKey } from "@/lib/timezone";
 
 type Client = SupabaseClient<Database>;
 
@@ -74,7 +75,7 @@ export type DashboardData = {
 
 const iso = (d: Date) => d.toISOString();
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const startOfToday = () => startOfWarsawDay();
 
 /**
  * One read per table, then everything counted in memory.
@@ -131,13 +132,13 @@ export async function readDashboard(supabase: Client, chartDays: number): Promis
   const chart: DashboardData["chart"] = [];
   for (let i = chartDays - 1; i >= 0; i -= 1) {
     const d = new Date(now - i * day);
-    const key = d.toISOString().slice(0, 10);
+    const key = warsawDayKey(d);
     chart.push({
       day: key,
       revenueCents: payments
-        .filter((p) => p.created_at.slice(0, 10) === key)
+        .filter((p) => warsawDayKey(p.created_at) === key)
         .reduce((s, p) => s + p.amount_cents, 0),
-      customers: profiles.filter((p) => p.created_at.slice(0, 10) === key).length,
+      customers: profiles.filter((p) => warsawDayKey(p.created_at) === key).length,
     });
   }
 

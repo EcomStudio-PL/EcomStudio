@@ -940,7 +940,7 @@ const ABOUT: SeedPage = {
               { icon: "clock", title: L("Miniaturka w kilka minut zamiast kilku dni", "A thumbnail in minutes instead of days", "Ein Thumbnail in Minuten statt Tagen") },
               { icon: "coins", title: L("Koszt kilku złotych zamiast kilkudziesięciu", "A few złoty instead of dozens", "Ein paar Złoty statt Dutzender") },
               { icon: "wand", title: L("Bez umiejętności graficznych", "No design skills needed", "Keine Grafikkenntnisse nötig") },
-              { icon: "gift", title: L("Darmowe kredyty na start", "Free credits to start", "Kostenlose Credits zum Start") },
+              { icon: "gift", title: L("Darmowe kredyty po weryfikacji i ankiecie", "Free credits after verification and a survey", "Gratis-Credits nach Bestätigung und Umfrage") },
             ],
           },
           {

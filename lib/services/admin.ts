@@ -1,12 +1,12 @@
 import { cache } from "react";
+import { startOfWarsawDay } from "@/lib/timezone";
 import type { Client } from "./workspace";
 
 /** Business KPIs for the admin shell and dashboard. Revenue comes from the
  *  real `payments` table — before a PSP is connected it is legitimately 0;
  *  the structure is already what Stripe webhooks will write into. */
 export const adminBusinessStats = cache(async (supabase: Client) => {
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  const todayStart = startOfWarsawDay();
   const d30 = new Date(Date.now() - 30 * 86400000).toISOString();
   const [users, usersToday, payToday, pay30, gensToday] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }),

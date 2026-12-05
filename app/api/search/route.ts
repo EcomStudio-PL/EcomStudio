@@ -53,7 +53,7 @@ export async function GET(request: Request) {
     ...(jobs.data ?? []).map((j) => ({
       kind: "generation" as const, id: j.id,
       title: (customerPrompt(j as PromptOriginRow) ?? "").split("\n")[0].slice(0, 70) || "—",
-      sub: new Date(j.created_at).toLocaleDateString(), href: "/library",
+      sub: new Date(j.created_at).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" }), href: "/library",
     })),
   ];
 

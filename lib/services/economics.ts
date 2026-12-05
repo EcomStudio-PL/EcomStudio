@@ -1,4 +1,5 @@
 import type { Client } from "./workspace";
+import { startOfWarsawDay } from "@/lib/timezone";
 
 /**
  * ECONOMICS — revenue, real provider cost, contribution and margin, computed
@@ -15,11 +16,7 @@ export type Period = (typeof PERIODS)[number];
 /** Inclusive lower bound for a period, or null for "all time". */
 export function periodStart(period: Period, now = new Date()): Date | null {
   if (period === "all") return null;
-  if (period === "today") {
-    const d = new Date(now);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }
+  if (period === "today") return startOfWarsawDay(now);
   const days = period === "7d" ? 7 : period === "30d" ? 30 : 90;
   return new Date(now.getTime() - days * 86_400_000);
 }
