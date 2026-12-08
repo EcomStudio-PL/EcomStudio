@@ -86,7 +86,12 @@ export function CustomerBottomNav({ availability, isAdmin = false, guest = false
             <Link
               key={s.key}
               href={s.href}
-              prefetch={!guest || isPublicToolPath(s.href)}
+              // A guest's dock (always on screen) used to FULL-prefetch the
+              // public tools while the first screen was still loading — ~260 KB
+              // of RSC and route JS competing with the hero on a phone. A guest
+              // now gets the default prefetch (the route's loading shell; the
+              // page itself on the tap). Signed in: unchanged (V4.01).
+              prefetch={!guest ? true : isPublicToolPath(s.href) ? null : false}
               onClick={guest && auth && !isPublicToolPath(s.href) ? (e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();

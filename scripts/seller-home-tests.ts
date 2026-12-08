@@ -183,7 +183,10 @@ const FROZEN: readonly [string, string][] = [
   // Public Tools V1 (activation): a visitor's pages wear the same dock; with
   // `guest`, the account slots open the sign-in dialog in place. A member's
   // dock (no `guest`) renders and behaves exactly as before.
-  ["components/layout/customer-bottom-nav.tsx", "ff387b6a2c72923921fcd1c06185605a596f471d42cc8c1b14d2f740ee6c8567"],
+  // Re-pinned by V4.01 (performance): a visitor's dock prefetches the public
+  // tools with the DEFAULT prefetch (null) instead of a full one — one prop
+  // value; a member's dock (prefetch true) and every click are unchanged.
+  ["components/layout/customer-bottom-nav.tsx", "ee4b554f5e9b385d1722aa31223e3132ec89a49ec6b1c88eda814400c4ba70ea"],
   // Re-pinned by Premiera: the „Obrazy” list (the header's own rows),
   // „Pomoc” → /kontakt, GrovNews listed for staff only.
   // 03.12.2026 pre-launch: + the unconditional GrovNews (/blog) tile — reviewed.
