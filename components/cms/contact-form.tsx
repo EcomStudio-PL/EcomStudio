@@ -2,7 +2,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, CircleCheck, Copy, ImagePlus, Loader2, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { sniff } from "@/lib/ice/sniff";
 import {
   CONTACT_BUCKET, CONTACT_LIMITS, cleanMessage, fillTokens, isContactMime, validateContact,
@@ -141,7 +140,9 @@ export function ContactForm({
       });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; paths?: string[]; error?: string };
       if (!res.ok || !body.ok || !Array.isArray(body.paths) || body.paths.length !== todo.length) return body.error ?? "upload_failed";
-      const supabase = createClient();
+      // Loaded on the first upload only: the auth client stays out of every
+      // public page that merely shows this form (V4.01).
+      const supabase = (await import("@/lib/supabase/client")).createClient();
       for (let i = 0; i < todo.length; i++) {
         const f = todo[i];
         const path = body.paths[i];

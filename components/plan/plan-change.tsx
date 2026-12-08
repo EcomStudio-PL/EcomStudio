@@ -2,7 +2,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { loadStripe, type Stripe } from "@stripe/stripe-js";
+// `/pure`: Stripe.js is fetched when a payment form first asks for it, never
+// as a side effect of this module being evaluated (V4.01 — the default entry
+// injected js.stripe.com on pages that only had this chunk prefetched).
+import { loadStripe } from "@stripe/stripe-js/pure";
+import type { Stripe } from "@stripe/stripe-js";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { AlertTriangle, CalendarClock, CheckCircle2, Loader2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n/provider";

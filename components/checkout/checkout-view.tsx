@@ -2,7 +2,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { loadStripe, type Stripe, type StripeElementsOptions } from "@stripe/stripe-js";
+// `/pure`: Stripe.js is fetched when the payment form first asks for it, never
+// as a side effect of this module being evaluated (V4.01).
+import { loadStripe } from "@stripe/stripe-js/pure";
+import type { Stripe, StripeElementsOptions } from "@stripe/stripe-js";
 import {
   Elements, PaymentElement, ExpressCheckoutElement, useElements, useStripe,
 } from "@stripe/react-stripe-js";
