@@ -49,6 +49,16 @@ async function main() {
     existsSync(executablePath) ? { executablePath } : {},
   );
   const ctx = await browser.newContext();
+  // GA4 loads only after an ANALYTICS consent (cookie banner, 0194), so this
+  // probe is a visitor who already chose "analytics: yes, marketing: no" —
+  // the same `ecs_consent` cookie the banner writes (lib/marketing/consent.ts
+  // serializeConsent: <version>~<a><m>~<uuid>~<ts36>). Without it the probe
+  // measured a page that, correctly, loads no tag at all. (V4.01)
+  await ctx.addCookies([{
+    name: "ecs_consent",
+    value: `2026-12-05~10~00000000-0000-4000-8000-000000000001~${Date.now().toString(36)}`,
+    url: BASE,
+  }]);
 
   let tagRequests = 0;
   const violations = [];
