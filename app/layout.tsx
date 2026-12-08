@@ -11,6 +11,7 @@ import { SITE_ORIGIN } from "@/lib/site";
 import { AuthModalMount } from "@/components/auth/auth-modal-mount";
 import { ViewportLock } from "@/components/layout/viewport-lock";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
+import { Clarity } from "@/components/analytics/clarity";
 import { ConsentGate, ConsentProvider } from "@/components/marketing/consent";
 import { MetaPixel } from "@/components/marketing/meta-pixel";
 import { metaPixelConfig } from "@/lib/server/meta/public-config";
@@ -156,6 +157,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 script is not loaded before it). Without
                 NEXT_PUBLIC_GOOGLE_ANALYTICS_ID it emits nothing either. */}
             <ConsentGate category="analytics"><GoogleAnalytics /></ConsentGate>
+            {/* Microsoft Clarity (V4.01) — the same analytics consent, public
+                marketing pages only; nothing without
+                NEXT_PUBLIC_CLARITY_PROJECT_ID (components/analytics/clarity.tsx). */}
+            <ConsentGate category="analytics"><Clarity /></ConsentGate>
             {/* Meta Pixel — only after a MARKETING consent, on production,
                 while an admin has the integration on. */}
             {metaPixel && <ConsentGate category="marketing"><MetaPixel config={metaPixel} /></ConsentGate>}

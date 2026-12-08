@@ -228,6 +228,9 @@ export function AuthModal() {
       className="auth-modal-root fixed inset-0 z-[100] overscroll-contain"
       role="dialog"
       aria-modal="true"
+      // Microsoft Clarity (V4.01) never records with `?auth=` in the address;
+      // this masks the dialog too, should it ever be open without one.
+      data-clarity-mask="true"
       aria-labelledby="auth-modal-title"
     >
       {/* BACKDROP — the page stays readable underneath: a light dim plus a

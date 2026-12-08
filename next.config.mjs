@@ -48,14 +48,26 @@
  *                 its image fallback is covered by img-src https:).
  * Realtime websockets are not used (no .channel() anywhere), so no wss:.
  */
+/**
+ * Microsoft Clarity (V4.01): its hosts are allowed ONLY when a project id is
+ * configured at build time — with no id the policy is exactly what it was.
+ * The tag comes from www.clarity.ms and loads its recorder from
+ * scripts.clarity.ms; uploads go to a sharded <letter>.clarity.ms host chosen
+ * at run time, which is the one place a wildcard is unavoidable. No c.bing.com:
+ * ad storage is always denied, so Clarity's ad cookie sync never runs.
+ */
+const clarityOn = /^[a-z0-9]{6,20}$/i.test((process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ?? "").trim());
+const clarityScript = clarityOn ? " https://www.clarity.ms https://scripts.clarity.ms" : "";
+const clarityConnect = clarityOn ? " https://*.clarity.ms" : "";
+
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com https://js.stripe.com https://connect.facebook.net",
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com https://js.stripe.com https://connect.facebook.net${clarityScript}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.stripe.com https://connect.facebook.net https://www.facebook.com",
+  `connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.stripe.com https://connect.facebook.net https://www.facebook.com${clarityConnect}`,
   // 'self' is here for the CMS builder: the page preview is this app's own
   // preview route in an iframe, which is the only way a preview can answer a
   // media query the way a real 375px phone does. A container scaled with a

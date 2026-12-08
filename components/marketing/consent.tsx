@@ -157,7 +157,8 @@ export function ConsentProvider({ children }: { children: React.ReactNode }) {
     setCookie(CONSENT_COOKIE, serializeConsent(next), CONSENT_MAX_AGE_S);
     if (!analytics) {
       if (GA_MEASUREMENT_ID) window[`ga-disable-${GA_MEASUREMENT_ID}`] = true;
-      dropCookies((n) => n === "_ga" || n.startsWith("_ga_") || n === "_gid");
+      // + Microsoft Clarity's (V4.01; its recorder is stopped by its own unmount).
+      dropCookies((n) => n === "_ga" || n.startsWith("_ga_") || n === "_gid" || n === "_clck" || n === "_clsk");
     } else if (GA_MEASUREMENT_ID) {
       window[`ga-disable-${GA_MEASUREMENT_ID}`] = false;
     }

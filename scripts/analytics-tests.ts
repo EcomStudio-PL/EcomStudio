@@ -35,8 +35,9 @@
 import { readFileSync, readdirSync, statSync } from "fs";
 import {
   EVENT_PARAM_KEYS, PRELAUNCH_EVENTS, createTracker, eventParams, gaEnabled, isAnalyticsEvent, isPrelaunchEvent,
-  sanitizePageLocation, type EventParams, type PrelaunchEvent, type Tracker,
+  sanitizePageLocation, FUNNEL_EVENTS, type EventParams, type PrelaunchEvent, type Tracker,
 } from "../lib/analytics/ga";
+import { CLARITY_COOKIES, clarityMayRecord, clarityProjectId } from "../lib/analytics/clarity";
 
 /*
   FAKE TIMERS, because a page_view now waits for the address to settle.
@@ -565,6 +566,51 @@ async function main() {
           && !JSON.stringify(dl).includes("ABCD2345") && !JSON.stringify(dl).includes("SECRETTOKEN"),
         JSON.stringify(sent));
     }
+  }
+
+  /* ── V4.01: the sign-up → purchase funnel and Microsoft Clarity ── */
+  console.log("\nV4.01 FUNNEL + CLARITY");
+  {
+    check("the funnel events are a closed list GA accepts",
+      FUNNEL_EVENTS.every((e) => isAnalyticsEvent(e)) && !isAnalyticsEvent("login") && !isAnalyticsEvent("email_verified"));
+    const dl: unknown[] = [];
+    const ga = createTracker(dl as never, ID, { currentHref: () => "https://grovbase.com/?auth=register" });
+    ga.event("signup_error", { source: "email", state: "email_taken", ...({ email: "a@b.pl" } as object) } as EventParams);
+    check("signup_error carries the field and the code only — never what was typed",
+      JSON.stringify(dl).includes("email_taken") && !JSON.stringify(dl).includes("a@b.pl"), JSON.stringify(dl));
+    const gaSrc = readFileSync("components/analytics/google-analytics.tsx", "utf8");
+    check("trackEvent sends nothing without an ANALYTICS consent (nothing even queued)",
+      /currentConsent\(readCookie\(document\.cookie, CONSENT_COOKIE\)\)\?\.analytics\) return;/.test(gaSrc));
+    const reg = readFileSync("components/auth/register-form.tsx", "utf8");
+    check("sign_up only on the server's accepted answer, never on a submit",
+      /state\.ok\)[\s\S]{0,120}confirm_email"\) trackEvent\("sign_up"/.test(reg) && /onSubmit=\{\(\) => trackEvent\("signup_form_submit"\)\}/.test(reg));
+    const status = readFileSync("components/checkout/status-view.tsx", "utf8");
+    check("purchase only on CREDITED, once per payment reference",
+      /status\?\.state !== "credited" \|\| !reference \|\| purchased\.current/.test(status) && /ecs_ga_purchase:/.test(status));
+
+    check("Clarity: no id → off; a malformed id → off", clarityProjectId(undefined) === null && clarityProjectId("") === null
+      && clarityProjectId("abc 123") === null && clarityProjectId("<script>") === null && clarityProjectId(" k3x9q2m1p0 ") === "k3x9q2m1p0");
+    const yes: [string, string][] = [["/", ""], ["/", "?utm_source=fb&utm_campaign=x&fbclid=AbC"], ["/plany", ""], ["/blog", ""], ["/blog/jak-robic-zdjecia", ""], ["/plany/", ""]];
+    const no: [string, string][] = [
+      ["/", "?auth=register"], ["/", "?auth=login&next=%2Fhome"], ["/", "?ref_code=ABCD"], ["/", "?code=xyz"],
+      ["/home", ""], ["/library", ""], ["/checkout", ""], ["/admin", ""], ["/admin/finance", ""], ["/k/ecommerce/thumbnail", ""],
+      ["/narzedzia/packshot", ""], ["/generator", ""], ["/wypisz-sie", "?t=tok"], ["/potwierdz-zapis", ""], ["/r/ABCD", ""],
+      ["/kontakt", ""], ["/settings", ""], ["/blog/../admin", ""],
+    ];
+    check("Clarity records ONLY public marketing pages (allowlist)", yes.every(([p, q]) => clarityMayRecord(p, q)),
+      JSON.stringify(yes.filter(([p, q]) => !clarityMayRecord(p, q))));
+    check("…never the panel, generators, library, checkout, admin, token pages or the auth dialog",
+      no.every(([p, q]) => !clarityMayRecord(p, q)), JSON.stringify(no.filter(([p, q]) => clarityMayRecord(p, q))));
+    check("Clarity's cookies are the ones dropped on withdrawal",
+      CLARITY_COOKIES.join(",") === "_clck,_clsk" && /n === "_clck" \|\| n === "_clsk"/.test(readFileSync("components/marketing/consent.tsx", "utf8")));
+    const layout = readFileSync("app/layout.tsx", "utf8");
+    check("Clarity mounts once, inside the ANALYTICS consent gate",
+      (layout.match(/<Clarity \/>/g) ?? []).length === 1 && /<ConsentGate category="analytics"><Clarity \/><\/ConsentGate>/.test(layout));
+    const cfg = readFileSync("next.config.mjs", "utf8");
+    check("CSP: Clarity hosts only when a project id is configured; no c.bing.com",
+      /const clarityOn = /.test(cfg) && /clarityOn \? " https:\/\/www\.clarity\.ms https:\/\/scripts\.clarity\.ms" : ""/.test(cfg) && !/c\.bing\.com"/.test(cfg));
+    const inst = readFileSync("instrumentation-client.ts", "utf8");
+    check("Clarity stops BEFORE a client navigation renders a private page", /onRouterTransitionStart[\s\S]*clarityBeforeNavigation\(href\)/.test(inst));
   }
 
   console.log(failures === 0
