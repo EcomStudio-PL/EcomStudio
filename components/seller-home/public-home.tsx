@@ -28,11 +28,12 @@ export async function PublicSellerHome({ preview = false }: { preview?: boolean 
   const supabase = await createClient();
   const [{ dict, locale }, { dict: appDict }, data] = await Promise.all([
     getDictionary(),
-    // The app's namespaces (the bar, the dock, the tiles' client parts) on a
-    // public route, scoped to this subtree — once: GuestShell is told not to
-    // add its own copy. scripts/i18n-scope-tests.ts lists this file as an
-    // app-scoped surface.
-    getScopedDictionary("app"),
+    // What THIS subtree's client parts render (the bar, the dock, the tiles,
+    // the search) on top of the root scope — once: GuestShell is told not to
+    // add its own copy. V4.02: its own `home` scope, derived from this file's
+    // import graph by scripts/i18n-scope-tests.ts, instead of the signed-in
+    // app's whole `app` scope (170 KB the landing page never rendered).
+    getScopedDictionary("home"),
     loadPublicSellerHome(supabase, guestReadClient()),
   ]);
   const t = makeT(dict);

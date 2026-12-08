@@ -48,6 +48,7 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from "fs";
 import { gzipSync } from "zlib";
 import { join, dirname, resolve, relative } from "path";
 import { SCOPES as COMMITTED } from "../lib/i18n/scopes";
+import { pickEntries, mergeDict } from "../lib/i18n/scope-pick";
 
 const ROOT = process.cwd();
 const WRITE = process.argv.includes("--write");
@@ -134,12 +135,19 @@ function resolveImport(spec: string, from: string): string | null {
   return null;
 }
 
+const stripped = new Map<string, string>();
+function source(file: string): string {
+  let s = stripped.get(file);
+  if (s === undefined) { s = stripComments(readFileSync(file, "utf8")); stripped.set(file, s); }
+  return s;
+}
+
 type Scanned = { namespaces: Set<string>; deps: string[]; interpolated: boolean };
 const scanned = new Map<string, Scanned>();
 function scan(file: string): Scanned {
   const hit = scanned.get(file);
   if (hit) return hit;
-  const src = stripComments(readFileSync(file, "utf8"));
+  const src = source(file);
   const namespaces = new Set<string>();
   KEY_LIKE.lastIndex = 0;
   let m: RegExpExecArray | null;
@@ -252,9 +260,6 @@ const adminEntries = all.filter(isAdmin);
  */
 const APP_SCOPED_SUBTREES = [
   join(ROOT, "components/home/product-surface.tsx"),
-  // 04.12.2026: the `app` homepage is now the customer's Start in the guest
-  // shell — "/" and /start render this file, which requests the scope itself.
-  join(ROOT, "components/seller-home/public-home.tsx"),
   // The public cennik (/plany) wears the same bar and speaks the same scope.
   join(ROOT, "components/plan/pricing-surface.tsx"),
   // THE CUSTOMER APP'S CHROME: app/(app)/layout.tsx renders it for every
@@ -302,32 +307,151 @@ const ICE_SCOPED_SUBTREES = [
   join(ROOT, "components/admin/faq/faq-editor-scope.tsx"),
 ];
 
-const BOUNDARIES = new Set([...SERVER_ONLY_BOUNDARIES, ...ICE_SCOPED_SUBTREES]);
-const rootClosure = closure(rootEntries, new Set([...APP_SCOPED_SUBTREES, ...BOUNDARIES]));
+/**
+ * THE PUBLIC FRONT DOOR'S OWN SCOPE (V4.02).
+ *
+ * "/" (and /start) is the customer's Start in the guest shell. Until V4.02 it
+ * asked for the whole `app` scope — the signed-in app's 54 namespaces, 170 KB
+ * inline in every landing-page document — although its client parts (the bar,
+ * the dock, the tiles, the search) render a small share of them. It now asks
+ * for `home`: what THIS file's import graph uses, as key paths, on top of the
+ * root scope. Same rules as APP_SCOPED_SUBTREES: the root walk stops here, the
+ * home walk starts here, and section D proves the file wraps itself.
+ */
+const HOME_SCOPED_SUBTREES = [
+  join(ROOT, "components/seller-home/public-home.tsx"),
+];
+
+/**
+ * THE MANIFEST ITSELF (V4.02). lib/i18n/scopes.ts lists key paths
+ * ("cms.contact") — key-shaped literals that are a list of what to send, not
+ * copy anyone renders. Walking into it would make every surface need every
+ * path every other surface needs. Only the server-only lib/i18n/server.ts
+ * imports it (section G checks), so it reaches no client.
+ */
+const MANIFEST = join(ROOT, "lib/i18n/scopes.ts");
+
+const BOUNDARIES = new Set([...SERVER_ONLY_BOUNDARIES, ...ICE_SCOPED_SUBTREES, MANIFEST]);
+const rootClosure = closure(rootEntries, new Set([...APP_SCOPED_SUBTREES, ...HOME_SCOPED_SUBTREES, ...BOUNDARIES]));
 const appClosure = closure([...appEntries, ...APP_SCOPED_SUBTREES, join(ROOT, "app/layout.tsx")], BOUNDARIES);
 const adminClosure = closure([...adminEntries, join(ROOT, "app/layout.tsx")], BOUNDARIES);
-const iceClosure = closure([...ICE_SCOPED_SUBTREES], new Set(SERVER_ONLY_BOUNDARIES));
+const iceClosure = closure([...ICE_SCOPED_SUBTREES], new Set([...SERVER_ONLY_BOUNDARIES, MANIFEST]));
+const homeClosure = closure([...HOME_SCOPED_SUBTREES], BOUNDARIES);
 
-const needRoot = [...rootClosure.namespaces].sort();
-const needApp = [...appClosure.namespaces].filter((n) => !needRoot.includes(n)).sort();
-const needAdmin = [...adminClosure.namespaces].filter((n) => !needRoot.includes(n)).sort();
-const needIce = [...iceClosure.namespaces].filter((n) => !needRoot.includes(n)).sort();
+/* ── key paths, not just namespaces (V4.02) ─────────────────────────────
+ * A namespace is a filing unit: `cms` holds the four strings a public page
+ * shows next to the CMS editor's 50 KB, `admin` the command palette's two
+ * next to the whole panel's. So for the surfaces a visitor downloads (root,
+ * home) each namespace is narrowed to the key paths the walked files spell
+ * out — with the same literal scan as above, and the same one-way trade:
+ *
+ *   "cms.contact.title"      → the key itself
+ *   "cms.blocks." + x        → the whole `cms.blocks` subtree
+ *   `cms.blocks.${x}.title`  → the whole `cms.blocks` subtree
+ *   `cms.block${n}`          → the segment is computed: everything above it
+ *   `cms.${x}`, "cms." + x   → nothing is literal: the WHOLE namespace
+ *
+ * So a key is dropped only when no walked file spells any part of it below
+ * the namespace — and then the namespace-level scan would have had nothing to
+ * go on either; section H checks every spelled key resolves to the same
+ * string it does in the full dictionary. The signed-in surfaces (app, admin,
+ * ice) keep whole namespaces for everything the root does not carry, exactly
+ * as before; for a namespace the root carries only in part they add the
+ * whole namespace on top: their payload is what it was before V4.02.
+ */
+function usedPaths(files: Iterable<string>, ns: string): Set<string> | null {
+  const out = new Set<string>();
+  const re = new RegExp(`["'\`]${ns}((?:\\.[A-Za-z0-9_-]+)*)(\\.?)(\\$\\{)?`, "g");
+  for (const f of files) {
+    const src = source(f);
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src)) !== null) {
+      const path = (m[1] ?? "").slice(1);
+      const dot = m[2] === ".";
+      const hole = m[3] === "${";
+      if (!path) {
+        if (dot || hole) return null; // `ns.${x}`, "ns." + x, `ns${x}` — nothing literal below the namespace
+        continue; // the bare word, e.g. "tools" — not a key
+      }
+      if (hole && !dot) {
+        // `ns.a.b${x}` — the last segment is computed; keep everything above it
+        const segs = path.split(".");
+        segs.pop();
+        if (segs.length === 0) return null;
+        out.add(segs.join("."));
+      } else {
+        out.add(path); // a key, or a literal prefix ("ns.a." + x, `ns.a.${x}`)
+      }
+    }
+  }
+  return out;
+}
+/** Drops a path already inside a shorter one ("a.b" under "a"). */
+function collapse(paths: Iterable<string>): string[] {
+  const sorted = [...new Set(paths)].sort();
+  return sorted.filter((p) => !sorted.some((q) => q !== p && p.startsWith(`${q}.`)));
+}
+/** What a surface needs: "ns" (all of it) or "ns.path" entries. */
+function needs(cl: { namespaces: Set<string>; files: Set<string> }): string[] {
+  const out: string[] = [];
+  for (const ns of [...cl.namespaces].sort()) {
+    const paths = usedPaths(cl.files, ns);
+    if (paths === null || paths.size === 0) out.push(ns);
+    else for (const p of collapse(paths)) out.push(`${ns}.${p}`);
+  }
+  return out;
+}
+/** Is `want` ("ns" or "ns.path") inside one of `entries`? */
+const covered = (entries: readonly string[], want: string) =>
+  entries.some((e) => want === e || want.startsWith(`${e}.`));
+const nsOf = (e: string) => e.split(".")[0]!;
+
+const needRoot = needs(rootClosure);
+const rootWhole = new Set(needRoot.filter((e) => !e.includes(".")));
+const rootNs = new Set(needRoot.map(nsOf));
+/** A delta on top of the root: what the surface needs that the root lacks.
+ *  `project` = narrow the surface's own namespaces to key paths too (home);
+ *  otherwise they stay whole (app, admin, ice — unchanged by V4.02). */
+function delta(cl: { namespaces: Set<string>; files: Set<string> }, project: boolean): string[] {
+  const out: string[] = [];
+  for (const want of needs(cl)) {
+    const ns = nsOf(want);
+    if (rootWhole.has(ns)) continue;
+    // The signed-in surfaces keep WHOLE namespaces, exactly as before V4.02 —
+    // also the ones the root now sends only in part: their dictionary is what
+    // it was, only the visitor's pages are narrowed.
+    if (!project) { if (!out.includes(ns)) out.push(ns); continue; }
+    if (!covered(needRoot, want) && !covered(out, want)) out.push(want);
+  }
+  return collapse(out);
+}
+const needApp = delta(appClosure, false);
+const needAdmin = delta(adminClosure, false);
+const needIce = delta(iceClosure, false);
+const needHome = delta(homeClosure, true);
 
 /* ── report, then enforce ──────────────────────────────────────────────── */
 
 const total = bytes(Object.keys(dict));
+/** Entries ("ns" or "ns.path") measured as they are serialised. */
+const sizeOf = (entries: readonly string[]) => JSON.stringify(pickEntries(dict, entries)).length;
+const wireOf = (entries: readonly string[]) =>
+  gzipSync(Buffer.from(JSON.stringify(pickEntries(dict, entries)), "utf8"), { level: 9 }).length;
 console.log("MEASURED DICTIONARY PAYLOAD (pl). Three different numbers, kept apart");
 console.log("on purpose: WIRE is what is transferred, DECODED is what the browser");
 console.log("holds and what React must parse. Neither is the other.\n");
 console.log(`  ${"".padEnd(34)} ${"decoded".padStart(8)} ${"gzip".padStart(7)}   share`);
-const row = (label: string, names: string[]) =>
-  console.log(`  ${label.padEnd(34)} ${String(bytes(names)).padStart(8)} ${String(wire(names)).padStart(7)}` +
-    `   ${((100 * bytes(names)) / total).toFixed(0).padStart(3)}%  (${String(names.length).padStart(2)} namespaces)`);
+const row = (label: string, entries: string[]) =>
+  console.log(`  ${label.padEnd(34)} ${String(sizeOf(entries)).padStart(8)} ${String(wireOf(entries)).padStart(7)}` +
+    `   ${((100 * sizeOf(entries)) / total).toFixed(0).padStart(3)}%  (${String(entries.length).padStart(3)} entries)`);
 row("whole dictionary (before)", Object.keys(dict));
 row("public pages carry", needRoot);
+row("+ the front door (/, /start) adds", needHome);
 row("+ signed-in app adds", needApp);
 row("+ /admin adds", needAdmin);
 row("+ visual editor (admins) adds", needIce);
+row("front door total", [...needRoot, ...needHome]);
 row("app surface total", [...needRoot, ...needApp]);
 row("admin surface total", [...needRoot, ...needAdmin]);
 
@@ -354,7 +478,7 @@ for (const [label, src, expected] of FIXTURES) {
 console.log("\nB. THE COMMITTED MANIFEST IS WHAT THE CODE NEEDS");
 
 if (WRITE) {
-  writeFileSync(join(ROOT, "lib/i18n/scopes.ts"), render(needRoot, needApp, needAdmin, needIce));
+  writeFileSync(join(ROOT, "lib/i18n/scopes.ts"), render(needRoot, needApp, needAdmin, needIce, needHome));
   console.log("  (rewrote lib/i18n/scopes.ts — re-run without --write to verify)");
 }
 
@@ -366,6 +490,7 @@ const exported = {
   app: [...COMMITTED.app] as string[],
   admin: [...COMMITTED.admin] as string[],
   ice: [...(COMMITTED as { ice?: readonly string[] }).ice ?? []] as string[],
+  home: [...(COMMITTED as { home?: readonly string[] }).home ?? []] as string[],
 };
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 const diff = (want: string[], got: string[]) => {
@@ -380,20 +505,23 @@ check("root scope matches the public surface", same(needRoot, exported.root), di
 check("app scope matches the signed-in surface", same(needApp, exported.app), diff(needApp, exported.app));
 check("admin scope matches the admin surface", same(needAdmin, exported.admin), diff(needAdmin, exported.admin));
 check("ice scope matches the visual editor's subtree", same(needIce, exported.ice), diff(needIce, exported.ice));
+check("home scope matches the front door's subtree", same(needHome, exported.home), diff(needHome, exported.home));
 
 const coverage = (surface: string, need: string[], scope: string[]) => {
-  const uncovered = need.filter((n) => !exported.root.includes(n) && !scope.includes(n));
-  check(`every namespace the ${surface} renders reaches it`, uncovered.length === 0, uncovered.join(", "));
+  const uncovered = need.filter((n) => !covered(exported.root, n) && !covered(scope, n));
+  check(`every key path the ${surface} renders reaches it`, uncovered.length === 0, uncovered.join(", "));
 };
-coverage("public surface", [...rootClosure.namespaces], []);
-coverage("signed-in app", [...appClosure.namespaces], exported.app);
-coverage("/admin", [...adminClosure.namespaces], exported.admin);
-coverage("visual editor", [...iceClosure.namespaces], exported.ice);
+coverage("public surface", needs(rootClosure), []);
+coverage("front door", needs(homeClosure), exported.home);
+coverage("signed-in app", needs(appClosure), exported.app);
+coverage("/admin", needs(adminClosure), exported.admin);
+coverage("visual editor", needs(iceClosure), exported.ice);
 
 console.log("\nC. NOTHING IS SENT TWICE, AND NOTHING NAMED IS IMAGINARY");
-const dup = [...exported.app, ...exported.admin, ...exported.ice].filter((n) => exported.root.includes(n));
-check("no namespace is serialised by two scopes", dup.length === 0, dup.join(", "));
-const ghosts = [...exported.root, ...exported.app, ...exported.admin, ...exported.ice].filter((n) => !known(n));
+const dup = [...exported.app, ...exported.admin, ...exported.ice, ...exported.home].filter((n) => covered(exported.root, n));
+check("nothing the root already sends is sent again by a delta", dup.length === 0, dup.join(", "));
+const ghosts = [...exported.root, ...exported.app, ...exported.admin, ...exported.ice, ...exported.home]
+  .filter((n) => !known(nsOf(n)));
 check("every namespace in the manifest exists in the dictionary", ghosts.length === 0, ghosts.join(", "));
 
 console.log("\nD. EACH LAYOUT ASKS FOR ITS OWN SCOPE AND WRAPS ITS OWN SUBTREE");
@@ -414,6 +542,8 @@ const WIRING: Array<[string, string, string]> = [
     [relative(ROOT, f), "app", "I18nScope"]),
   ...ICE_SCOPED_SUBTREES.map((f): [string, string, string] =>
     [relative(ROOT, f), "ice", "I18nScope"]),
+  ...HOME_SCOPED_SUBTREES.map((f): [string, string, string] =>
+    [relative(ROOT, f), "home", "I18nScope"]),
 ];
 for (const [file, scope, component] of WIRING) {
   let src = "";
@@ -427,7 +557,7 @@ for (const [file, scope, component] of WIRING) {
 }
 
 console.log("\nE. EVERY KEY'S NAMESPACE IS STILL VISIBLE TO THIS ANALYSIS");
-const interpolated = [...new Set([...rootClosure.interpolated, ...appClosure.interpolated, ...adminClosure.interpolated, ...iceClosure.interpolated])].sort();
+const interpolated = [...new Set([...rootClosure.interpolated, ...appClosure.interpolated, ...adminClosure.interpolated, ...iceClosure.interpolated, ...homeClosure.interpolated])].sort();
 const unexpected = interpolated.filter((f) => !INTERPOLATED_ALLOWED.has(f));
 check("no new file builds a key from a namespace held in a variable",
   unexpected.length === 0,
@@ -439,7 +569,13 @@ console.log("\nF. THE KEYS THAT ARE PASSED AROUND AS VALUES STILL RESOLVE");
  *  that rendered them as English. They are pinned here by hand, against the
  *  dictionary each surface actually receives, so the claim is about the
  *  product and not about the analysis that produced the manifest. */
-const VALUE_KEYS: Array<[string, "root" | "app" | "admin", string, string]> = [
+const VALUE_KEYS: Array<[string, "root" | "app" | "admin" | "home", string, string]> = [
+  // V4.02 — the front door's own scope: the search, the menus, the category
+  // names all reach the guest's bar as values.
+  ["toolsearch.image_moda.desc", "home", "lib/tool-search.ts -> command-palette", "the guest's search subtitles"],
+  ["cats.moda", "home", "lib/features.ts -> mega menu", "category names on the front door"],
+  ["mega.engine", "home", "lib/features.ts -> mega menu", "tool names in the guest's menu"],
+  ["topnav.home", "home", "lib/features.ts -> topbar", "module names in the guest's bar"],
   ["toolsearch.image_moda.desc", "app", "lib/tool-search.ts -> command-palette", "the search modal's subtitles"],
   ["toolsearch.image_moda.words", "app", "lib/tool-search.ts -> command-palette", "what the search matches Polish queries against"],
   ["models.badge.recommended", "app", "lib/model-badge.ts -> model-select", "the badge on an AI model chip"],
@@ -465,10 +601,11 @@ const lookup = (d: Record<string, unknown>, key: string): string | undefined => 
   }
   return typeof node === "string" ? node : undefined;
 };
-const scopedDict = (scope: "root" | "app" | "admin") => {
-  const names = scope === "root" ? exported.root : [...exported.root, ...exported[scope]];
-  return Object.fromEntries(names.map((n) => [n, dict[n]]));
-};
+/** Exactly what the providers produce: the root, deep-merged with a delta. */
+const scopedDict = (scope: "root" | "app" | "admin" | "ice" | "home") =>
+  scope === "root"
+    ? pickEntries(dict, exported.root)
+    : mergeDict(pickEntries(dict, exported.root), pickEntries(dict, exported[scope]));
 for (const [key, scope, where, what] of VALUE_KEYS) {
   const full = lookup(dict as Record<string, unknown>, key);
   const scoped = lookup(scopedDict(scope), key);
@@ -489,7 +626,49 @@ for (const f of SERVER_ONLY_BOUNDARIES) {
     !/["']use client["']/.test(src) && f.endsWith(".ts") && !f.endsWith(".d.ts"));
 }
 
-function render(rootNs: string[], appNs: string[], adminNs: string[], iceNs: string[]): string {
+console.log("\nH. EVERY KEY A SURFACE SPELLS OUT RESOLVES THERE EXACTLY AS IN THE FULL DICTIONARY");
+/** The key-path narrowing (V4.02) is only safe if nothing it kept out is
+ *  reachable: every literal key and every literal prefix in each surface's
+ *  files must resolve, leaf by leaf, to the same string the full dictionary
+ *  holds. */
+const leaves = (node: unknown, prefix: string, out: string[]) => {
+  if (typeof node === "string") out.push(prefix);
+  else if (node && typeof node === "object") for (const [k, v] of Object.entries(node)) leaves(v, `${prefix}.${k}`, out);
+};
+for (const [surface, cl] of [["root", rootClosure], ["home", homeClosure], ["app", appClosure], ["admin", adminClosure], ["ice", iceClosure]] as const) {
+  const scoped = scopedDict(surface);
+  let keys = 0;
+  const wrong: string[] = [];
+  for (const want of needs(cl)) {
+    const ns = nsOf(want);
+    const fullNode = want.includes(".") ? undefined : dict[ns];
+    const list: string[] = [];
+    if (fullNode !== undefined) leaves(fullNode, ns, list);
+    else if (lookup(dict, want) !== undefined) list.push(want);
+    else {
+      // a prefix: every leaf under it, in both lookup() shapes
+      const prefix = want.slice(ns.length + 1);
+      const all: string[] = [];
+      leaves(dict[ns], ns, all);
+      for (const k of all) if (k.slice(ns.length + 1) === prefix || k.slice(ns.length + 1).startsWith(`${prefix}.`)) list.push(k);
+    }
+    for (const k of list) {
+      keys++;
+      if (lookup(scoped, k) !== lookup(dict, k)) wrong.push(k);
+    }
+  }
+  check(`${surface}: ${keys} spelled-out key(s) resolve to the full dictionary's string`,
+    wrong.length === 0, wrong.slice(0, 12).join(", "));
+}
+
+console.log("\nI. THE MANIFEST IS READ ON THE SERVER ONLY");
+{
+  const importers = [...scanned.entries()].filter(([, v]) => v.deps.includes(MANIFEST)).map(([f]) => relative(ROOT, f));
+  check("lib/i18n/scopes.ts is imported only by lib/i18n/server.ts", importers.every((f) => f === "lib/i18n/server.ts"), importers.join(", "));
+  check("lib/i18n/server.ts is server-only", /^import "server-only";/m.test(readFileSync(join(ROOT, "lib/i18n/server.ts"), "utf8")));
+}
+
+function render(rootNs: string[], appNs: string[], adminNs: string[], iceNs: string[], homeNs: string[]): string {
   const list = (ns: string[]) => ns.map((n) => `  "${n}",`).join("\n");
   return `// GENERATED — npm run test:i18n:scopes -- --write
 //
@@ -511,9 +690,14 @@ function render(rootNs: string[], appNs: string[], adminNs: string[], iceNs: str
 // Server components are unaffected: getDictionary() still returns everything,
 // because a server render never ships the dictionary anywhere.
 //
-// \`app\` and \`admin\` are DELTAS on top of \`root\`. The root layout wraps both
-// surfaces, so anything listed there is already on the page; repeating it would
-// serialise it twice.
+// \`app\`, \`admin\`, \`ice\` and \`home\` are DELTAS on top of \`root\`. The root
+// layout wraps every surface, so anything listed there is already on the page;
+// repeating it would serialise it twice. I18nScope merges a delta DEEPLY.
+//
+// V4.02: an entry is a namespace ("auth") or one subtree of it ("cms.contact")
+// — see lib/i18n/scope-pick.ts. The root and the front door (\`home\`) are
+// narrowed to the key paths their files spell out; a key computed below the
+// namespace (\`cats.\${key}\`) keeps the whole namespace.
 
 /** Public pages — landing, legal, CMS pages, unsubscribe, the auth dialog. */
 const root = [
@@ -535,7 +719,12 @@ const ice = [
 ${list(iceNs)}
 ] as const;
 
-export const SCOPES = { root, app, admin, ice };
+/** Added by components/seller-home/public-home.tsx — "/" and /start (V4.02). */
+const home = [
+${list(homeNs)}
+] as const;
+
+export const SCOPES = { root, app, admin, ice, home };
 export type Scope = keyof typeof SCOPES;
 `;
 }

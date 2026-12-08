@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { layerDictionary } from "@/lib/server/ice/dictionary";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, type Locale } from "./config";
 import { SCOPES, type Scope } from "./scopes";
+import { pickEntries } from "./scope-pick";
 import pl from "./dictionaries/pl.json";
 import en from "./dictionaries/en.json";
 import de from "./dictionaries/de.json";
@@ -53,10 +54,6 @@ export async function getDictionaryFor(locale: Locale): Promise<Dictionary> {
  */
 export async function getScopedDictionary(scope: Scope): Promise<{ locale: Locale; dict: Record<string, unknown> }> {
   const { locale, dict } = await getDictionary();
-  const source = dict as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const ns of SCOPES[scope]) {
-    if (Object.hasOwn(source, ns)) out[ns] = source[ns];
-  }
-  return { locale, dict: out };
+  // V4.02: an entry is a namespace or one subtree of it (lib/i18n/scope-pick.ts).
+  return { locale, dict: pickEntries(dict as Record<string, unknown>, SCOPES[scope]) };
 }

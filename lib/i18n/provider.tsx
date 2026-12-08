@@ -2,6 +2,7 @@
 import { createContext, useContext, useMemo } from "react";
 import type { Locale } from "./config";
 import { makeT } from "./t";
+import { mergeDict } from "./scope-pick";
 
 type Dict = Record<string, unknown>;
 const I18nContext = createContext<{ locale: Locale; dict: Dict }>({ locale: "pl", dict: {} });
@@ -16,8 +17,10 @@ export function I18nProvider({ locale, dict, children }: { locale: Locale; dict:
  * The root layout serialises what the public pages need; the signed-in app and
  * /admin each add their own share from inside their own layout, so a visitor
  * reading the terms of service never downloads the CRM's labels
- * (lib/i18n/scopes.ts). The merge is by namespace — the unit the scopes are
- * built from — and the child wins, so a scope can override as well as extend.
+ * (lib/i18n/scopes.ts). The merge is DEEP (V4.02): since a scope may carry one
+ * subtree of a namespace (`cms.contact`) the root carries another part of, a
+ * namespace-level spread would drop the root's half. The child still wins on
+ * any string both define, so a scope can override as well as extend.
  *
  * Nothing here is a fallback: a namespace that reaches no scope renders through
  * humanizeKey, which is why scripts/i18n-scope-tests.ts re-derives the lists
@@ -26,7 +29,7 @@ export function I18nProvider({ locale, dict, children }: { locale: Locale; dict:
 export function I18nScope({ dict, children }: { dict: Dict; children: React.ReactNode }) {
   const parent = useContext(I18nContext);
   const value = useMemo(
-    () => ({ locale: parent.locale, dict: { ...parent.dict, ...dict } }),
+    () => ({ locale: parent.locale, dict: mergeDict(parent.dict, dict) }),
     [parent.locale, parent.dict, dict],
   );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
