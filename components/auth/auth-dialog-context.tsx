@@ -4,6 +4,7 @@ import {
 } from "react";
 import { useSearchParams } from "next/navigation";
 import { parseAuthMode, safeReturnTo, type AuthMode } from "@/lib/auth-routes";
+import { trackEvent } from "@/components/analytics/google-analytics";
 import type { AccessView } from "@/app/actions/platform-access";
 import type { RegistrationFormConfig } from "@/app/actions/registration-config";
 
@@ -150,6 +151,8 @@ export function AuthDialogProvider({ children }: { children: React.ReactNode }) 
     };
     setState(resolved);                       // paints now
     window.history.pushState(null, "", urlFor(resolved));  // no server request
+    // GA4 funnel (consent-gated inside): a click that opened the sign-up.
+    if (mode === "register") trackEvent("signup_cta_click", { source: options?.intent ?? "cta" });
   }, []);
 
   const switchTo = useCallback((mode: AuthMode) => {
@@ -160,6 +163,7 @@ export function AuthDialogProvider({ children }: { children: React.ReactNode }) 
       window.history.pushState(null, "", urlFor(nextState));
       return nextState;
     });
+    if (mode === "register") trackEvent("signup_cta_click", { source: "switch" });
   }, []);
 
   const close = useCallback(() => {

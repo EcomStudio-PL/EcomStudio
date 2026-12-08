@@ -144,7 +144,36 @@ export type PrelaunchEvent = (typeof PRELAUNCH_EVENTS)[number];
  * public-tools rules live (lib/public-tools.ts TOOL_EVENTS) and accepted here
  * on the same terms: a name not on either list is never sent.
  */
-export type AnalyticsEvent = PrelaunchEvent | ToolEvent;
+export type AnalyticsEvent = PrelaunchEvent | ToolEvent | FunnelEvent;
+
+/**
+ * THE SIGN-UP → PURCHASE FUNNEL (V4.01) — a third closed list, and only facts
+ * the browser really observes:
+ *  - signup_cta_click   — a "Zarejestruj / Zacznij" control opened the sign-up
+ *                         dialog (source: cta | tool | switch);
+ *  - signup_form_open   — the registration form was shown;
+ *  - signup_form_submit — it was submitted (before the server answers);
+ *  - signup_error       — the server refused it (source: field, state: code);
+ *  - sign_up            — the server CREATED the account (GA's recommended
+ *                         name; method: email). Never on a mere submit;
+ *  - begin_checkout     — the payment sheet was opened (source: kind);
+ *  - purchase           — the ledger CREDITED the payment (the webhook's fact,
+ *                         never the redirect's), once per payment reference.
+ * Login, e-mail verification and the first generation happen on the server
+ * (a native form POST, the auth callback, the job runner): the browser never
+ * learns them as facts, so they are not invented here — Meta's Conversions
+ * API sends CompleteRegistration / FirstGeneration from the server.
+ */
+export const FUNNEL_EVENTS = [
+  "signup_cta_click",
+  "signup_form_open",
+  "signup_form_submit",
+  "signup_error",
+  "sign_up",
+  "begin_checkout",
+  "purchase",
+] as const;
+export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
 /**
  * WHAT AN EVENT MAY CARRY — names, not people. An allowlist of parameter keys
@@ -180,7 +209,8 @@ export const isPrelaunchEvent = (name: unknown): name is PrelaunchEvent =>
   typeof name === "string" && (PRELAUNCH_EVENTS as readonly string[]).includes(name);
 
 export const isAnalyticsEvent = (name: unknown): name is AnalyticsEvent =>
-  isPrelaunchEvent(name) || (typeof name === "string" && (TOOL_EVENTS as readonly string[]).includes(name));
+  isPrelaunchEvent(name) || (typeof name === "string"
+    && ((TOOL_EVENTS as readonly string[]).includes(name) || (FUNNEL_EVENTS as readonly string[]).includes(name)));
 
 /**
  * A ROUTE THAT REDIRECTS IS STILL ONE VISIT.

@@ -96,6 +96,22 @@ export function StatusView({ reference, unlockAssetId = null, viewerKey = null }
   // top-up dialog under a panel saves it first). Reported once, and only on
   // CREDITED — the ledger's fact, never the redirect's. The way back is the
   // layout's resume banner, which this screen sits under.
+  // GA4 funnel (V4.01): `purchase` on the same ledger fact, once per payment
+  // reference on this browser (a reload of this screen is not a second sale).
+  const purchased = useRef(false);
+  useEffect(() => {
+    if (status?.state !== "credited" || !reference || purchased.current) return;
+    purchased.current = true;
+    const key = `ecs_ga_purchase:${reference}`;
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, "1");
+    } catch {
+      // No storage (private mode): the ref above still stops a repeat here.
+    }
+    trackEvent("purchase", { source: status.kind ?? "unknown" });
+  }, [status, reference]);
+
   const reported = useRef(false);
   useEffect(() => {
     if (status?.state !== "credited" || !viewerKey || reported.current) return;

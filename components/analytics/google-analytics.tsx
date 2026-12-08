@@ -6,6 +6,7 @@ import {
   GA_MEASUREMENT_ID, createTracker, gaEnabled,
   type AnalyticsEvent, type DataLayer, type EventParams, type Tracker,
 } from "@/lib/analytics/ga";
+import { CONSENT_COOKIE, currentConsent, readCookie } from "@/lib/marketing/consent";
 
 /**
  * GOOGLE ANALYTICS 4, IN ONE PLACE.
@@ -61,6 +62,11 @@ function trackerFor(): Tracker {
  */
 export function trackEvent(name: AnalyticsEvent, params?: EventParams): void {
   if (typeof window === "undefined" || !gaEnabled()) return;
+  // Only with an ANALYTICS consent (V4.01). Before, an event was queued into
+  // dataLayer anyway and gtag.js replayed it if "accept" came later in the
+  // same visit — sending what happened before the consent. Now nothing is
+  // even queued without it.
+  if (!currentConsent(readCookie(document.cookie, CONSENT_COOKIE))?.analytics) return;
   trackerFor().event(name, params);
 }
 

@@ -14,6 +14,7 @@ import { PasswordRules } from "@/components/auth/password-rules";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Turnstile, type TurnstileHandle } from "@/components/auth/turnstile";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/components/analytics/google-analytics";
 
 /**
  * Form-level error code → i18n key.
@@ -85,6 +86,21 @@ export function RegisterForm({ captchaSiteKey, bare = false, next = "", onSwitch
     if (captchaSiteKey && state && !state.ok) captchaRef.current?.reset();
   }, [state, captchaSiteKey]);
 
+  // GA4 funnel (V4.01; consent-gated inside trackEvent, names and codes only —
+  // never what was typed). `sign_up` = the server ACCEPTED the registration
+  // (the check-your-inbox answer); a repeat signup of a known address gets the
+  // same answer by design (no account enumeration), so it cannot be told apart.
+  useEffect(() => { trackEvent("signup_form_open"); }, []);
+  useEffect(() => {
+    if (!state) return;
+    if (state.ok) {
+      if (state.info === "confirm_email") trackEvent("sign_up", { method: "email" });
+      return;
+    }
+    const [field, code] = Object.entries(state.errors ?? {})[0] ?? ["form", "unknown"];
+    trackEvent("signup_error", { source: field, state: code ?? "unknown" });
+  }, [state]);
+
   const errors: SignUpErrors = state?.errors ?? {};
   // After a server validation error React resets uncontrolled fields to
   // their defaultValue — which is exactly this echo, so nothing typed is
@@ -151,7 +167,8 @@ export function RegisterForm({ captchaSiteKey, bare = false, next = "", onSwitch
 
       <div className={bare ? "" : "relative mt-6"}><OAuthButtons next={next} compact={bare} /></div>
 
-      <form action={action} className={cn("relative", bare ? "mt-3 space-y-2.5 max-[419px]:space-y-2" : "mt-4 space-y-4")} noValidate>
+      <form action={action} onSubmit={() => trackEvent("signup_form_submit")}
+        className={cn("relative", bare ? "mt-3 space-y-2.5 max-[419px]:space-y-2" : "mt-4 space-y-4")} noValidate>
         {/* FOUR FIELDS, and that is the whole form. Name, e-mail and the two
             password boxes — nothing between a visitor and an account that we
             can ask for later, when asking is worth credits to them (the

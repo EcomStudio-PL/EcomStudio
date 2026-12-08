@@ -22,6 +22,7 @@ import {
   startPackageCheckoutAction, startCustomCreditsCheckoutAction, startPlanCheckoutAction,
 } from "@/app/actions/billing";
 import type { Quote } from "@/lib/server/checkout";
+import { trackEvent } from "@/components/analytics/google-analytics";
 
 /**
  * /checkout — THE PAYMENT, INSIDE GROVBASE.
@@ -173,6 +174,9 @@ function Ready({
       const res = await beginCheckoutAction(request);
       if (cancelled) return;
       if (res.ok) {
+        // GA4 funnel (V4.01): the payment sheet exists — once per page, like
+        // the PaymentIntent itself. Only the kind, never an amount or a person.
+        trackEvent("begin_checkout", { source: typeof request.kind === "string" ? request.kind : "unknown" });
         setClientSecret(res.clientSecret);
         setReference(res.reference);
         if (res.quote.discount) setQuote(res.quote);
