@@ -38,7 +38,7 @@ import { IcePicture, type IceImage } from "./ice-slot-image";
  * passed only when filled), the placeholder. Each fills the whole frame, so
  * the divider compares the two at the same place.
  */
-export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, after, href }: {
+export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, after, href, priority = false }: {
   pair: MediaPair;
   /** CSS aspect-ratio of the frame ("1080/1080" — BEFORE_AFTER_SIZE). */
   ratio: string;
@@ -50,6 +50,12 @@ export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, afte
   after?: IceImage;
   /** Where a click on the picture goes (the card's tool), or none. */
   href?: string;
+  /**
+   * The first card of a row near the top of the page (V4.01): on a phone it is
+   * the page's largest picture (its LCP), so both halves load at once and
+   * first instead of waiting, lazy, for layout.
+   */
+  priority?: boolean;
 }) {
   const [pos, setPos] = useState(50);
   const frame = useRef<HTMLDivElement>(null);
@@ -103,16 +109,16 @@ export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, afte
       {/* AFTER — the full frame underneath. */}
       <div className="absolute inset-0">
         {pair.after.src
-          ? <Picture media={pair.after} sizes={sizes} />
+          ? <Picture media={pair.after} sizes={sizes} priority={priority} />
           : after
-            ? <IcePicture image={after} sizes={sizes} draggable={false} />
+            ? <IcePicture image={after} sizes={sizes} draggable={false} priority={priority} fetchPriority="high" />
             : <EmptyHalf tone={tone + 1} at="right" label={labels.emptyAfter} hint={labels.hint} />}
       </div>
       {/* BEFORE — the same frame, clipped to the divider. */}
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
         {pair.before.src
-          ? <Picture media={pair.before} sizes={sizes} />
-          : before ? <IcePicture image={before} sizes={sizes} draggable={false} /> : (
+          ? <Picture media={pair.before} sizes={sizes} priority={priority} />
+          : before ? <IcePicture image={before} sizes={sizes} draggable={false} priority={priority} fetchPriority="high" /> : (
             <span className="absolute inset-0 block grayscale-[.85]">
               <EmptyHalf tone={tone} at="left" label={labels.emptyBefore} hint={labels.hint} />
             </span>
@@ -146,14 +152,15 @@ export function BeforeAfter({ pair, ratio, labels, sizes, tone = 0, before, afte
   );
 }
 
-function Picture({ media, sizes }: { media: MediaSrc; sizes: string }) {
+function Picture({ media, sizes, priority = false }: { media: MediaSrc; sizes: string; priority?: boolean }) {
   if (!media.src) return null;
   const pos = { objectPosition: media.position ?? "center" };
   // Plain <img>: both halves must be the SAME pixels at the same place, and a
   // file the optimiser may not fetch (an external URL) must still show.
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={media.src} alt={media.alt ?? ""} sizes={sizes} loading="lazy" decoding="async" draggable={false}
+    <img src={media.src} alt={media.alt ?? ""} sizes={sizes} decoding="async" draggable={false}
+      {...(priority ? { loading: "eager" as const, fetchPriority: "high" as const } : { loading: "lazy" as const })}
       className={cn("absolute inset-0 h-full w-full", media.fit === "contain" ? "object-contain" : "object-cover")} style={pos} />
   );
 }

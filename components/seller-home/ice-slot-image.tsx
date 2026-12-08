@@ -142,10 +142,12 @@ function phoneVars(frame: Frame): CSSProperties {
 }
 
 /** One filled image: <img>, or <picture> when there is a phone file. */
-export function IcePicture({ image, sizes, priority = false, draggable }: {
+export function IcePicture({ image, sizes, priority = false, fetchPriority, draggable }: {
   image: IceImage;
   sizes: string;
   priority?: boolean;
+  /** "high" for the page's likely LCP picture: fetched (and preloaded) first. */
+  fetchPriority?: "high";
   /** false on the before/after halves: a drag moves the divider, never the file. */
   draggable?: boolean;
 }) {
@@ -156,6 +158,7 @@ export function IcePicture({ image, sizes, priority = false, draggable }: {
     <img src={image.src} {...(image.srcSet ? { srcSet: image.srcSet, sizes } : {})}
       {...(image.width && image.height ? { width: image.width, height: image.height } : {})}
       alt={image.alt} loading={priority ? "eager" : "lazy"} decoding="async"
+      {...(priority && fetchPriority ? { fetchPriority } : {})}
       {...(draggable === false ? { draggable: false } : {})}
       className={cn("absolute inset-0", image.phone && PHONE_IMG)}
       style={{

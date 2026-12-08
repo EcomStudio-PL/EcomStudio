@@ -80,10 +80,14 @@ export function SellerHomeView({ data, t, locale }: {
   // (its tool not offered, no campaign, nothing still to come). The server
   // sections are called as plain functions, so a section that draws nothing
   // leaves no wrapper and no gap behind (lib/home-layout.ts: the one rule).
+  // How many sections are already on the page above the one being drawn: the
+  // before/after row's first card is the phone's LCP picture only when the
+  // row sits at the top (by default it is the third section).
+  let drawn = 0;
   const draw: Record<HomeSectionId, () => ReactNode> = {
     carousel: () => ToolCarousel({ data, t, locale }),
     upload: () => <UploadTile tools={data.uploadTools} defaultTool={defaultTool} balance={data.balance} pro={data.pro} guest={data.guest} />,
-    beforeAfter: () => BeforeAfterRow({ data, t, home, locale }),
+    beforeAfter: () => BeforeAfterRow({ data, t, home, locale, lead: drawn < 3 }),
     // An admin-scheduled campaign for this placement, when there is one —
     // in the banner zone, never above the carousel.
     campaign: () => (data.banners.length > 0
@@ -108,6 +112,7 @@ export function SellerHomeView({ data, t, locale }: {
     if (sec.hidden && !data.editing) return [];
     const node = draw[sec.id]();
     if (node === null || node === undefined || node === false) return [];
+    drawn += 1;
     if (!data.editing) return [<Fragment key={sec.id}>{node}</Fragment>];
     return [
       <div key={sec.id} className="relative" data-home-section={sec.id} data-home-hidden={sec.hidden || undefined}>

@@ -40,7 +40,11 @@ const tag = (tiles: GridTile[], list: string): GridTile[] => tiles.map((x) => ({
  * <img> description (`before` / `after`, only when filled — an unfilled card
  * is handed exactly the props it always was); a config file still wins.
  */
-export function BeforeAfterRow({ data, t, home, locale }: { data: SellerHomeData; t: T; home?: HomeSlots; locale: string }) {
+export function BeforeAfterRow({ data, t, home, locale, lead = false }: {
+  data: SellerHomeData; t: T; home?: HomeSlots; locale: string;
+  /** The row is among the page's first sections: its first card loads first (V4.01). */
+  lead?: boolean;
+}) {
   // The layout's pairs: a hidden pair, or one whose tool a customer is not
   // offered, takes no place in the row.
   const cards = pairCards(data, t, locale);
@@ -66,7 +70,7 @@ export function BeforeAfterRow({ data, t, home, locale }: { data: SellerHomeData
             <article key={card.id} className={cn("min-w-0", flagged(card.flags))} data-ba-card={card.key} data-home-item={`beforeAfter:${card.id}`}>
               <div className="relative overflow-hidden rounded-xl ring-1 ring-inset ring-[rgb(var(--glass-border)/0.14)]">
                 <EditFlags flags={card.flags} t={t} />
-                <BeforeAfter pair={card.media} ratio={ratioOf(BEFORE_AFTER_SIZE)} tone={i * 2}
+                <BeforeAfter pair={card.media} ratio={ratioOf(BEFORE_AFTER_SIZE)} tone={i * 2} priority={lead && i === 0}
                   // The picture opens the card's tool on a click (never in „Edytuj stronę”, where a click edits).
                   href={!data.editing && state.status === "live" ? state.href : undefined}
                   {...(before ? { before } : {})} {...(after ? { after } : {})}

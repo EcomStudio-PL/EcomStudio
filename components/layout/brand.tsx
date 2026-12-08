@@ -34,6 +34,31 @@ import { cn } from "@/lib/utils";
 const LOCKUP = 922 / 200;
 const ICON = 337 / 256;
 
+/**
+ * Lighter copies of each master, for the browser to pick from (V4.01): the
+ * same artwork downscaled with lanczos3 into lossless PNGs in
+ * /public/brand/web (`<name>-<width>.png`). A 30px lockup on a 3× phone needs
+ * ~414px, never the 922px master — the copies cut the logo from ~215 KB to
+ * ~35 KB on a phone. The masters stay where they are and stay the `src`
+ * fallback: e-mails and the newsletter link to them by URL.
+ */
+const COPIES = {
+  "logo-on-light": { master: 922, widths: [320, 480] },
+  "logo-on-dark": { master: 922, widths: [320, 480] },
+  "icon-on-light": { master: 337, widths: [112, 176] },
+  "icon-on-dark": { master: 337, widths: [112, 176] },
+} as const;
+
+/** `src` + `srcSet` + `sizes` for one variant shown `width` CSS px wide. */
+function sources(name: keyof typeof COPIES, width: number, sizes?: string) {
+  const { master, widths } = COPIES[name];
+  return {
+    src: `/brand/${name}.png`,
+    srcSet: [...widths.map((w) => `/brand/web/${name}-${w}.png ${w}w`), `/brand/${name}.png ${master}w`].join(", "),
+    sizes: sizes ?? `${width}px`,
+  };
+}
+
 /** The symbol alone — compact chrome, collapsed rails, small surfaces. */
 export function BrandMark({ size = 28 }: { size?: number }) {
   const width = Math.round(size * ICON);
@@ -41,10 +66,12 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <span className="inline-flex shrink-0 items-center" style={box} aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/icon-on-light.png" alt="" width={width} height={size}
+      <img {...sources("icon-on-light", width)} alt="" width={width} height={size}
         style={box} className="select-none object-contain dark:hidden" />
+      {/* The dark variant waits for the dark theme (light is the default): a
+          lazy image hidden by CSS is never fetched, nor preloaded by React. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/icon-on-dark.png" alt="" width={width} height={size}
+      <img {...sources("icon-on-dark", width)} alt="" width={width} height={size} loading="lazy"
         style={box} className="hidden select-none object-contain dark:inline" />
     </span>
   );
@@ -59,7 +86,7 @@ export function BrandMark({ size = 28 }: { size?: number }) {
  */
 export function Brand({
   href = "/", markOnly = false, height = 30, className, wordmarkClassName, markClassName,
-  forceDark = false, imgClassName,
+  forceDark = false, imgClassName, sizes,
 }: {
   href?: string;
   markOnly?: boolean;
@@ -97,13 +124,19 @@ export function Brand({
    * lockup would put a black wordmark on a black photograph.
    */
   forceDark?: boolean;
+  /**
+   * The lockup's `sizes`, for a caller whose `imgClassName` draws it at
+   * another width than `height` gives (default: that width in px) — so the
+   * browser picks a copy sharp enough for the size it is really drawn at.
+   */
+  sizes?: string;
 }) {
   const width = Math.round(height * LOCKUP);
   if (forceDark && !markOnly) {
     return (
       <Link href={href} aria-label="GrovBase" className={cn("inline-flex items-center", className)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo-on-dark.png" alt="" width={width} height={height}
+        <img {...sources("logo-on-dark", width, sizes)} alt="" width={width} height={height}
           style={{ height, width }}
           className={cn("select-none object-contain", imgClassName)} />
       </Link>
@@ -116,11 +149,11 @@ export function Brand({
       ) : (
         <span className={cn("inline-flex items-center", wordmarkClassName)} aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-on-light.png" alt="" width={width} height={height}
+          <img {...sources("logo-on-light", width, sizes)} alt="" width={width} height={height}
             style={{ height, width }}
             className={cn("select-none object-contain dark:hidden", imgClassName)} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-on-dark.png" alt="" width={width} height={height}
+          <img {...sources("logo-on-dark", width, sizes)} alt="" width={width} height={height} loading="lazy"
             style={{ height, width }}
             className={cn("hidden select-none object-contain dark:inline", imgClassName)} />
         </span>
