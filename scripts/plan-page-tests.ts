@@ -284,7 +284,11 @@ async function main() {
       ["lib/server/stripe-migrate.ts", "96eb6003a8409745870ee1ef72df2b7aee3acfcbb154504b1cf6c2286e59e4d7"],
       // + Legal documents V1: the legal line under "Zapłać" links Regulamin and
       //   Polityka prywatności (presentation only; was 9e8b67cd… before).
-      ["components/checkout/checkout-view.tsx", "f33bf81712d621b3b057a6d3ab5150933cc09151825d25d7b67d9c76319f3a1a"],
+      // + V4.01: loadStripe from "@stripe/stripe-js/pure" (Stripe.js fetched
+      //   when the sheet asks, not when the module is evaluated) and a GA4
+      //   begin_checkout once the PaymentIntent exists; the payment flow, the
+      //   amounts and the Elements options are unchanged (was f33bf817… before).
+      ["components/checkout/checkout-view.tsx", "349a42d9b1f533183d9386c7fd514aa1be9e65eb85453b020fba5b80237b0cba"],
       // CENNIK V2 (13.11.2026): USD plans + Mini, annual tranches, credit
       // pools, the top-up slider (server-priced order), invoice-line grants,
       // fees, "≈ zł". Checkout/billing/offer above were re-pinned by it too.
