@@ -329,7 +329,7 @@ async function main() {
       /export function trackEvent\(/.test(component));
     const trackBody = component.match(/export function trackEvent\([^)]*\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? "";
     check("…and is a no-op on the server and without a measurement ID, before anything else",
-      /^\s*if\s*\(\s*typeof window === "undefined"\s*\|\|\s*!gaEnabled\(\)\s*\)\s*return;/.test(trackBody),
+      /^\s*if\s*\(\s*typeof window === "undefined"\s*\|\|\s*!gaEnabled\(\)\s*\)\s*return false;/.test(trackBody),
       trackBody.trim());
     check("…then sends through the shared tracker, not one of its own",
       /trackerFor\(\)\.event\(name,\s*params\)/.test(trackBody) && !/createTracker\(/.test(trackBody));
@@ -580,10 +580,19 @@ async function main() {
       JSON.stringify(dl).includes("email_taken") && !JSON.stringify(dl).includes("a@b.pl"), JSON.stringify(dl));
     const gaSrc = readFileSync("components/analytics/google-analytics.tsx", "utf8");
     check("trackEvent sends nothing without an ANALYTICS consent (nothing even queued)",
-      /currentConsent\(readCookie\(document\.cookie, CONSENT_COOKIE\)\)\?\.analytics\) return;/.test(gaSrc));
+      /currentConsent\(readCookie\(document\.cookie, CONSENT_COOKIE\)\)\?\.analytics\) return false;/.test(gaSrc));
     const reg = readFileSync("components/auth/register-form.tsx", "utf8");
-    check("sign_up only on the server's accepted answer, never on a submit",
-      /state\.ok\)[\s\S]{0,120}confirm_email"\) trackEvent\("sign_up"/.test(reg) && /onSubmit=\{\(\) => trackEvent\("signup_form_submit"\)\}/.test(reg));
+    check("the accepted answer is signup_request_accepted (never sign_up), never on a submit",
+      /state\.ok\)[\s\S]{0,120}confirm_email"\) trackEvent\("signup_request_accepted"/.test(reg)
+        && !/trackEvent\("sign_up"/.test(reg) && /onSubmit=\{\(\) => trackEvent\("signup_form_submit"\)\}/.test(reg));
+    const verified = readFileSync("app/auth/verified/page.tsx", "utf8");
+    const confirmed = readFileSync("components/analytics/sign-up-confirmed.tsx", "utf8");
+    check("V4.02: sign_up = a just-confirmed address on /auth/verified, once per account, no id or address in the key",
+      /Date\.now\(\) - confirmedAt < 15 \* 60_000/.test(verified) && /createHash\("sha256"\)/.test(verified)
+        && /\{onceKey && <SignUpConfirmed onceKey=\{onceKey\} \/>\}/.test(verified)
+        && /ecs_ga_signup:\$\{onceKey\}/.test(confirmed)
+        && /if \(!trackEvent\("sign_up", \{ method: "email" \}\)\) return;/.test(confirmed)
+        && FUNNEL_EVENTS.includes("signup_request_accepted" as never));
     const status = readFileSync("components/checkout/status-view.tsx", "utf8");
     check("purchase only on CREDITED, once per payment reference",
       /status\?\.state !== "credited" \|\| !reference \|\| purchased\.current/.test(status) && /ecs_ga_purchase:/.test(status));

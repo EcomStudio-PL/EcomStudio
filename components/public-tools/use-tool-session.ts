@@ -78,7 +78,7 @@ export type ToolSession = {
 
 const LOCAL_PREFIX = "local:";
 
-const SILENT: typeof trackEvent = () => undefined;
+const SILENT: typeof trackEvent = () => false;
 
 /**
  * A visitor's photos, by their local ref key, for the life of the page: the

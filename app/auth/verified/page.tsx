@@ -6,6 +6,8 @@ import { getDictionary } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/t";
 import { Card } from "@/components/ui/card";
 import { ResendLink } from "@/components/auth/resend-link";
+import { SignUpConfirmed } from "@/components/analytics/sign-up-confirmed";
+import { createHash } from "node:crypto";
 
 /**
  * Where /auth/confirm sends people. One card, two states:
@@ -45,6 +47,12 @@ export default async function VerifiedPage({ searchParams }: {
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  // GA4 `sign_up` (V4.02): only a session whose address was confirmed in the
+  // last few minutes — this very link, on a new account. An e-mail change or a
+  // sign-in link keeps its old confirmation time and is not counted.
+  const confirmedAt = user?.email_confirmed_at ? Date.parse(user.email_confirmed_at) : NaN;
+  const freshSignUp = Boolean(user) && Number.isFinite(confirmedAt) && Date.now() - confirmedAt < 15 * 60_000;
+  const onceKey = freshSignUp && user ? createHash("sha256").update(`ga-signup:${user.id}`).digest("hex").slice(0, 24) : null;
 
   return (
     <Card className="relative mx-auto w-full max-w-md overflow-hidden p-6 text-center sm:p-8">
@@ -55,6 +63,7 @@ export default async function VerifiedPage({ searchParams }: {
       </span>
       <h1 className="relative mt-4 font-display text-xl font-semibold tracking-tight">{t("auth.verifiedTitle")}</h1>
       <p className="relative mt-2 text-sm leading-relaxed text-muted">{t("auth.verifiedBody")}</p>
+      {onceKey && <SignUpConfirmed onceKey={onceKey} />}
       <Link href={user ? "/home" : "/login"}
         className="cta relative mt-6 flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold">
         {user ? t("auth.verifiedApp") : t("auth.verifiedLogin")}

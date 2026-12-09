@@ -60,14 +60,16 @@ function trackerFor(): Tracker {
  * same queue as the page_views, so this file stays the only GA integration.
  * A no-op when GA is not configured or during server rendering.
  */
-export function trackEvent(name: AnalyticsEvent, params?: EventParams): void {
-  if (typeof window === "undefined" || !gaEnabled()) return;
+/** Returns whether the event was handed to the tracker (GA on, consent given). */
+export function trackEvent(name: AnalyticsEvent, params?: EventParams): boolean {
+  if (typeof window === "undefined" || !gaEnabled()) return false;
   // Only with an ANALYTICS consent (V4.01). Before, an event was queued into
   // dataLayer anyway and gtag.js replayed it if "accept" came later in the
   // same visit — sending what happened before the consent. Now nothing is
   // even queued without it.
-  if (!currentConsent(readCookie(document.cookie, CONSENT_COOKIE))?.analytics) return;
+  if (!currentConsent(readCookie(document.cookie, CONSENT_COOKIE))?.analytics) return false;
   trackerFor().event(name, params);
+  return true;
 }
 
 export function GoogleAnalytics() {

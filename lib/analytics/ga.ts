@@ -154,21 +154,30 @@ export type AnalyticsEvent = PrelaunchEvent | ToolEvent | FunnelEvent;
  *  - signup_form_open   — the registration form was shown;
  *  - signup_form_submit — it was submitted (before the server answers);
  *  - signup_error       — the server refused it (source: field, state: code);
- *  - sign_up            — the server CREATED the account (GA's recommended
- *                         name; method: email). Never on a mere submit;
+ *  - signup_request_accepted — the server ACCEPTED the registration (the
+ *                         "check your inbox" answer; method: email). V4.02:
+ *                         this was `sign_up` in V4.01, but a repeat sign-up of
+ *                         a known address gets the same answer by design (no
+ *                         account enumeration), so it is not an account;
+ *  - sign_up            — the account REALLY exists: its address was just
+ *                         confirmed (/auth/verified, components/analytics/
+ *                         sign-up-confirmed.tsx), once per account per
+ *                         browser. GA's recommended name; method: email.
+ *                         Google sign-ups are not in it (no confirmation page);
  *  - begin_checkout     — the payment sheet was opened (source: kind);
  *  - purchase           — the ledger CREDITED the payment (the webhook's fact,
  *                         never the redirect's), once per payment reference.
- * Login, e-mail verification and the first generation happen on the server
- * (a native form POST, the auth callback, the job runner): the browser never
- * learns them as facts, so they are not invented here — Meta's Conversions
- * API sends CompleteRegistration / FirstGeneration from the server.
+ * Login and the first generation happen on the server (a native form POST,
+ * the job runner): the browser never learns them as facts, so they are not
+ * invented here — Meta's Conversions API sends CompleteRegistration (on the
+ * profile's creation) / FirstGeneration from the server.
  */
 export const FUNNEL_EVENTS = [
   "signup_cta_click",
   "signup_form_open",
   "signup_form_submit",
   "signup_error",
+  "signup_request_accepted",
   "sign_up",
   "begin_checkout",
   "purchase",

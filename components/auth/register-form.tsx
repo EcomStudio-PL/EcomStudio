@@ -87,14 +87,16 @@ export function RegisterForm({ captchaSiteKey, bare = false, next = "", onSwitch
   }, [state, captchaSiteKey]);
 
   // GA4 funnel (V4.01; consent-gated inside trackEvent, names and codes only —
-  // never what was typed). `sign_up` = the server ACCEPTED the registration
-  // (the check-your-inbox answer); a repeat signup of a known address gets the
-  // same answer by design (no account enumeration), so it cannot be told apart.
+  // never what was typed). `signup_request_accepted` = the server ACCEPTED the
+  // registration (the check-your-inbox answer); a repeat signup of a known
+  // address gets the same answer by design (no account enumeration), so it is
+  // not an account. V4.02: GA's `sign_up` fires on the address's first
+  // confirmation instead (components/analytics/sign-up-confirmed.tsx).
   useEffect(() => { trackEvent("signup_form_open"); }, []);
   useEffect(() => {
     if (!state) return;
     if (state.ok) {
-      if (state.info === "confirm_email") trackEvent("sign_up", { method: "email" });
+      if (state.info === "confirm_email") trackEvent("signup_request_accepted", { method: "email" });
       return;
     }
     const [field, code] = Object.entries(state.errors ?? {})[0] ?? ["form", "unknown"];
