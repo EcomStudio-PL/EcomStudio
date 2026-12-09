@@ -1,5 +1,6 @@
 import type { PlanCapabilities } from "@/lib/plans/capabilities";
 import type { PricingCardsDoc } from "./card-features";
+import type { ToolCosts } from "@/lib/plans/credit-preview";
 
 /**
  * WHAT THE PRICING PAGE IS GIVEN — computed on the server, displayed here.
@@ -91,6 +92,12 @@ export type PricingPageData = {
    * table is not readable anonymously. null: the figures are omitted.
    */
   imageCost: { model: string; k2: number | null; k4: number | null } | null;
+  /**
+   * V4.04 — the per-tool costs behind the cards' "Z tym pakietem stworzysz
+   * do" box (lib/plans/credit-preview.ts), read for every viewer from the rows
+   * the tools charge with. null: a cost is unreadable and the box is left out.
+   */
+  toolCosts: ToolCosts;
   /**
    * PLANY V3 — the feature lines an admin arranged per plan in „Edytuj
    * stronę” (card-features.ts, 0179): presentation only, already validated.

@@ -5059,6 +5059,25 @@
       },
       "creditsAnnualLater": "Ab {date}: Jahresplan — {n} Credits in der ersten Tranche, weitere monatlich (nie 12 Monate auf einmal).",
       "creditsMonthlyLater": "Ab {date}: der neue Plan mit dem vollen Pool von {n} Credits, sobald der erste Monat bezahlt ist."
+    },
+    "preview": {
+      "title": "Mit diesem Paket erstellst du bis zu",
+      "packshots": "Packshots",
+      "thumbnails": "Thumbnails",
+      "grovshot": "GrovShot-Fotos",
+      "how": "Wie berechnen wir das?",
+      "modalTitle": "Wie berechnen wir das?",
+      "packshotTitle": "Packshot",
+      "size": "{size} — {c} Cr.",
+      "thumbnailTitle": "Thumbnail",
+      "thumbnailBody": "{c} Cr. + optional {r} Cr. für jedes retuschierte Element.",
+      "grovshotTitle": "GrovShot",
+      "grovshotRowOne": "{n} Foto — {c} Cr.",
+      "grovshotRowFew": "{n} Fotos — {c} Cr.",
+      "grovshotRow": "{n} Fotos — {c} Cr.",
+      "grovshotNote": "Ein Set gilt für ein Produkt: Die Produktanalyse ({a} Cr.) wird einmal pro Set berechnet, jede Aufnahme kostet {s} Cr. Ein Set umfasst bis zu {max} Fotos.",
+      "explain": "Die Zahlen zeigen die maximale Nutzung des gesamten Credit-Guthabens für das gewählte Tool. Die tatsächlichen Kosten hängen von den Einstellungen der Generierung ab.",
+      "alternative": "Jede Zahl ist eine eigene Art, das ganze Guthaben zu nutzen — die Werte addieren sich nicht. Grundlage sind die monatlich gutgeschriebenen Credits (auch im Jahresplan)."
     }
   },
   "mobilenav": {

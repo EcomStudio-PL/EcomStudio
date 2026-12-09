@@ -5059,6 +5059,25 @@
       },
       "creditsAnnualLater": "Od {date}: plan roczny — {n} kredytów w pierwszej transzy, kolejne co miesiąc (nigdy 12 miesięcy naraz).",
       "creditsMonthlyLater": "Od {date}: nowy plan z pełną pulą {n} kredytów po opłaceniu pierwszego miesiąca."
+    },
+    "preview": {
+      "title": "Z tym pakietem stworzysz do",
+      "packshots": "Packshotów",
+      "thumbnails": "Miniaturek",
+      "grovshot": "Zdjęć GrovShot",
+      "how": "Jak to obliczamy?",
+      "modalTitle": "Jak to obliczamy?",
+      "packshotTitle": "Packshot",
+      "size": "{size} — {c} kr.",
+      "thumbnailTitle": "Miniaturka",
+      "thumbnailBody": "{c} kr. + opcjonalnie {r} kr. za każdy retuszowany element.",
+      "grovshotTitle": "GrovShot",
+      "grovshotRowOne": "{n} zdjęcie — {c} kr.",
+      "grovshotRowFew": "{n} zdjęcia — {c} kr.",
+      "grovshotRow": "{n} zdjęć — {c} kr.",
+      "grovshotNote": "Zestaw dotyczy jednego produktu: analiza produktu ({a} kr.) jest liczona raz na zestaw, a każde ujęcie kosztuje {s} kr. W jednym zestawie zamówisz do {max} zdjęć.",
+      "explain": "Podane liczby przedstawiają maksymalne wykorzystanie całej puli kredytów na wybrane narzędzie. Rzeczywisty koszt zależy od ustawień generacji.",
+      "alternative": "Każda liczba to osobny sposób wykorzystania całej puli — wyniki się nie sumują. Liczymy od kredytów przyznawanych co miesiąc (także w planie rocznym)."
     }
   },
   "mobilenav": {

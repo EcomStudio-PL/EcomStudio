@@ -678,14 +678,16 @@ async function main() {
     check("signed in: image counts come from the model's real per-size price",
       counted.imageCost?.k2 === 7 && counted.imageCost?.k4 === 12 && counted.imageCost?.model === "Nano Banana Pro");
     check("PRO: ≈ 171 photos in 2K, ≈ 100 in 4K (1 200 credits)", Math.floor(1200 / 7) === 171 && Math.floor(1200 / 12) === 100);
-    const pl = JSON.parse(read("lib/i18n/dictionaries/pl.json"));
-    check("Polish plural: '≈ 42 zdjęcia', '≈ 171 zdjęć' — the few-form keys exist and are chosen by the number",
-      isFewForm(42) && !isFewForm(171) && !isFewForm(12) && /zdjęcia/.test(pl.pricing.plan.approx2kFew) && /zdjęć/.test(pl.pricing.plan.approx2k)
-      && /approx\$\{size\}\$\{isFewForm\(n\) \? "Few" : ""\}/.test(read("components/plan/plan-cards.tsx")));
     check("the plan's credit word follows the number too (creditsWord)", /creditsWord\(credits, t\)/.test(read("components/plan/plan-cards.tsx")));
     const cards = codeOnly(read("components/plan/plan-cards.tsx"));
-    check("the card divides the plan's credits by that price, nothing else",
-      /Math\.floor\(credits \/ cost\.k2\)/.test(cards) && /Math\.floor\(credits \/ cost\.k4\)/.test(cards));
+    // V4.04: the 2K/4K "≈ N zdjęć" lines became the per-tool preview, computed
+    // from the server's real costs (scripts/credit-preview-tests.ts).
+    check("V4.04: the card's preview divides the plan's credits by the real tool costs, nothing typed in",
+      /creditPreview\(credits, costs\)/.test(cards) && /costs=\{data\.toolCosts\}/.test(cards)
+      && !/data-approx/.test(cards) && !/Math\.floor\(credits \/ cost\./.test(cards));
+    check("V4.04: no tool costs → the card keeps the honest 'cost shown before each generation' line",
+      /if \(!costs \|\| !preview\)[\s\S]{0,200}pricing\.plan\.costVisible/.test(cards));
+    check("V4.04: a visitor's page has no costs from an empty catalogue stub (nothing guessed)", anon.toolCosts === null);
   }
 
   console.log("\nI. ROUTING AND SEO");

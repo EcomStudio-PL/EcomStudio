@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
-import type { CSSProperties } from "react";
-import { Check, Clock3, Crown, X } from "lucide-react";
+import { useState, type CSSProperties } from "react";
+import { Camera, Check, Clock3, Crown, Images, Info, Package, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 import { Gate } from "@/components/home/gate";
 import { PlanChangeTrigger } from "./plan-change";
 import { Diamond } from "@/components/layout/credits-control";
+import { Modal } from "@/components/ui/modal";
+import { creditPreview, grovshotSessionCost, type ToolCosts } from "@/lib/plans/credit-preview";
 import {
   annualSavingCents, approxPln, creditsWord, formatCount, formatMoney, formatPerCredit, isFewForm, planCheckoutHref,
   planCredits, planMonthlyCents, planPerCreditCents, seatLabel, type BillingPeriod,
@@ -42,6 +44,8 @@ type Theme = {
   icon: string;
   iconStyle?: CSSProperties;
   box: string;
+  /** V4.04 — the "Z tym pakietem stworzysz do" panel inside the credits box. */
+  preview: string;
   cta: string;
   check: string;
   soon: string;
@@ -71,6 +75,7 @@ const STARTER: Theme = {
   icon: "text-[rgb(var(--info))]",
   iconStyle: { background: "rgb(var(--info) / 0.12)", boxShadow: "inset 0 0 0 1px rgb(var(--info) / 0.22)" },
   box: "bg-[rgb(var(--info)/0.07)] ring-1 ring-[rgb(var(--info)/0.16)]",
+  preview: "bg-surface/80 ring-1 ring-[rgb(var(--info)/0.14)]",
   cta: "border border-line-strong bg-surface text-ink hover:bg-raised",
   check: "text-[rgb(var(--info))]",
   soon: "bg-raised text-muted ring-1 ring-line",
@@ -98,6 +103,7 @@ const THEMES: Record<PlanTone, Theme> = {
     icon: "text-white",
     iconStyle: { background: "rgb(255 255 255 / 0.16)", boxShadow: "inset 0 0 0 1px rgb(255 255 255 / 0.28)" },
     box: "bg-white/[0.12] ring-1 ring-white/20",
+    preview: "bg-black/[0.12] ring-1 ring-white/15",
     cta: "bg-white text-[rgb(140_0_140)] shadow-[0_14px_30px_-14px_rgb(0_0_0/0.55)] hover:bg-white/95",
     check: "text-white",
     soon: "bg-white/15 text-white ring-1 ring-white/25",
@@ -118,6 +124,7 @@ const THEMES: Record<PlanTone, Theme> = {
     icon: "text-[rgb(240_206_122)]",
     iconStyle: { background: "rgb(232 195 106 / 0.12)", boxShadow: "inset 0 0 0 1px rgb(232 195 106 / 0.35)" },
     box: "bg-white/[0.06] ring-1 ring-white/10",
+    preview: "bg-black/20 ring-1 ring-white/10",
     cta: "bg-white/[0.1] text-white ring-1 ring-white/30 hover:bg-white/[0.16]",
     check: "text-[rgb(196_181_253)]",
     soon: "bg-white/10 text-white/85 ring-1 ring-white/15",
@@ -234,10 +241,6 @@ function PlanCard({ plan, period, data, layout, onChangeHint }: {
   const saving = period === "annual" ? annualSavingCents(plan) : null;
   const cta = planCta(plan, period, data, t, name);
   const groups = useCardGroups(plan, data);
-  const cost = data.imageCost;
-  // "≈ 171 zdjęć", but "≈ 42 zdjęcia" — the noun follows the number.
-  const approx = (size: "2k" | "4k", n: number) =>
-    t(`pricing.plan.approx${size}${isFewForm(n) ? "Few" : ""}`, { n: formatCount(n) });
 
   const ctaClass = cn(
     "flex h-12 w-full items-center justify-center rounded-xl px-4 text-[15px] font-semibold transition-[background-color,box-shadow,transform] duration-200",
@@ -282,7 +285,8 @@ function PlanCard({ plan, period, data, layout, onChangeHint }: {
         <p className={cn("mt-2 text-[14px] leading-snug", theme.sub)}>{t(look.taglineKey)}</p>
       </div>
 
-      {/* B. CREDITS — what the month buys, then what that is in images. */}
+      {/* B. CREDITS — what the month buys, then (V4.04) what that pool makes
+          per tool: each figure is an alternative use of the whole month. */}
       <div data-plan-credits className={cn("mt-5 rounded-2xl px-4 py-3.5", theme.box)}>
         <p className="flex flex-wrap items-baseline gap-x-1.5 font-display text-[1.1875rem] font-semibold leading-tight [overflow-wrap:normal]">
           <span className="self-center"><Diamond size={10} /></span>
@@ -290,14 +294,7 @@ function PlanCard({ plan, period, data, layout, onChangeHint }: {
           <span className="whitespace-nowrap">{creditsWord(credits, t)}</span>
           <span className={cn("whitespace-nowrap text-[14px] font-medium", theme.sub)}>{t("pricing.plan.perMonth")}</span>
         </p>
-        {cost ? (
-          <ul className={cn("mt-1.5 space-y-0.5 text-[13.5px] leading-snug", theme.sub)}>
-            {cost.k2 !== null && <li data-approx="2k">{approx("2k", Math.floor(credits / cost.k2))}</li>}
-            {cost.k4 !== null && <li data-approx="4k">{approx("4k", Math.floor(credits / cost.k4))}</li>}
-          </ul>
-        ) : (
-          <p className={cn("mt-1.5 text-[13px] leading-snug", theme.sub)}>{t("pricing.plan.costVisible")}</p>
-        )}
+        <CreditPreviewPanel credits={credits} costs={data.toolCosts} theme={theme} />
       </div>
 
       {/* C. PRICE — the catalogue row, to the cent. An amount is never broken
@@ -415,3 +412,94 @@ function FeatureLine({ line, theme }: { line: ResolvedLine; theme: Theme }) {
     </li>
   );
 }
+
+/**
+ * V4.04 — "Z tym pakietem stworzysz do". Three rows computed from the real
+ * costs (`data.toolCosts`, read by the server from the rows the tools charge
+ * with) — never typed in. Without those costs the card keeps its old line.
+ */
+function CreditPreviewPanel({ credits, costs, theme }: { credits: number; costs: ToolCosts; theme: Theme }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const preview = creditPreview(credits, costs);
+  if (!costs || !preview) {
+    return <p className={cn("mt-1.5 text-[13px] leading-snug", theme.sub)}>{t("pricing.plan.costVisible")}</p>;
+  }
+  const rows = [
+    { key: "packshots", icon: Package, label: t("pricing.preview.packshots"), value: preview.packshots },
+    { key: "thumbnails", icon: Images, label: t("pricing.preview.thumbnails"), value: preview.thumbnails },
+    { key: "grovshot", icon: Camera, label: t("pricing.preview.grovshot"), value: preview.grovshot?.images ?? null },
+  ].filter((row): row is typeof row & { value: number } => row.value !== null);
+
+  return (
+    <div data-credit-preview className={cn("mt-2.5 rounded-xl px-3 py-2", theme.preview)}>
+      <p className={cn("text-[12px] font-medium leading-snug", theme.sub)}>{t("pricing.preview.title")}</p>
+      <ul className="mt-1 space-y-0.5">
+        {rows.map(({ key, icon: RowIcon, label, value }) => (
+          <li key={key} data-preview-row={key} className="flex items-center justify-between gap-3 text-[13.5px] leading-snug">
+            <span className="flex min-w-0 items-center gap-2">
+              <RowIcon size={14} aria-hidden className={cn("shrink-0", theme.check)} />
+              <span className="[overflow-wrap:normal]">{label}</span>
+            </span>
+            <span data-preview-value className="shrink-0 font-semibold tabular-nums">{formatCount(value)}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" data-preview-how onClick={() => setOpen(true)}
+        className={cn("mt-1.5 inline-flex items-center gap-1 rounded text-[12px] font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current", theme.sub)}>
+        <Info size={12.5} aria-hidden className="shrink-0" />
+        {t("pricing.preview.how")}
+      </button>
+      {open && (
+        <Modal open onClose={() => setOpen(false)} title={t("pricing.preview.modalTitle")} portal>
+          <CreditPreviewExplainer costs={costs} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/** "Jak to obliczamy?" — the costs behind the three figures, from the same rows. */
+export function CreditPreviewExplainer({ costs }: { costs: NonNullable<ToolCosts> }) {
+  const { t } = useI18n();
+  const cr = (n: number) => formatCredits(n);
+  const shots = [...new Set([1, Math.min(5, costs.grovshotMaxShots), costs.grovshotMaxShots])];
+  const shotRow = (n: number) => {
+    const key = n === 1 ? "pricing.preview.grovshotRowOne" : isFewForm(n) ? "pricing.preview.grovshotRowFew" : "pricing.preview.grovshotRow";
+    return t(key, { n: formatCount(n), c: cr(grovshotSessionCost(n, costs.grovshotAnalysis, costs.grovshotShot)) });
+  };
+  const section = "rounded-xl bg-raised px-4 py-3 ring-1 ring-line";
+  const head = "flex items-center gap-2 text-[14px] font-semibold text-ink";
+  return (
+    <div data-preview-explainer className="space-y-3 text-[14px] leading-relaxed text-muted">
+      <section className={section}>
+        <h4 className={head}><Package size={15} aria-hidden className="text-accent" />{t("pricing.preview.packshotTitle")}</h4>
+        <ul className="mt-1">
+          {costs.packshot2k !== null && <li data-explain="packshot-2k">{t("pricing.preview.size", { size: "2K", c: cr(costs.packshot2k) })}</li>}
+          {costs.packshot4k !== null && <li data-explain="packshot-4k">{t("pricing.preview.size", { size: "4K", c: cr(costs.packshot4k) })}</li>}
+        </ul>
+      </section>
+      <section className={section}>
+        <h4 className={head}><Images size={15} aria-hidden className="text-accent" />{t("pricing.preview.thumbnailTitle")}</h4>
+        <p className="mt-1" data-explain="thumbnail">
+          {t("pricing.preview.thumbnailBody", { c: cr(costs.thumbnail), r: cr(costs.packshot2k ?? 0) })}
+        </p>
+      </section>
+      <section className={section}>
+        <h4 className={head}><Camera size={15} aria-hidden className="text-accent" />{t("pricing.preview.grovshotTitle")}</h4>
+        <ul className="mt-1">
+          {shots.map((n) => <li key={n} data-explain={`grovshot-${n}`}>{shotRow(n)}</li>)}
+        </ul>
+        <p className="mt-1.5 text-[13px]">
+          {t("pricing.preview.grovshotNote", { a: cr(costs.grovshotAnalysis), s: cr(costs.grovshotShot), max: formatCount(costs.grovshotMaxShots) })}
+        </p>
+      </section>
+      <p className="text-[13px] text-ink">{t("pricing.preview.explain")}</p>
+      <p className="text-[13px]">{t("pricing.preview.alternative")}</p>
+    </div>
+  );
+}
+
+/** A credit amount as the ledger keeps it: hundredths only when there are any. */
+const formatCredits = (n: number) =>
+  new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);

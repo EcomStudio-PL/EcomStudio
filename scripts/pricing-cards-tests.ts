@@ -107,7 +107,8 @@ const DATA = (cards: PricingCardsDoc | null): PricingPageData => ({
   viewer: { signedIn: true, currentSlug: "starter", hasLiveSubscription: true, topups: "allowed" },
   paymentsEnabled: true, plans: PLANS, free: { name: "Free" }, annual: { onSale: true, savingPct: 16.67 }, premiere: null,
   packs: [], tiers: [], currency: "USD", topup: { min: 10, max: 1000, step: 1, currency: "USD", buyable: true },
-  fx: { rate: 3.7, date: "2026-11-13", stale: false }, imageCost: { model: "Nano Banana Pro", k2: 1, k4: 1.25 }, cards,
+  fx: { rate: 3.7, date: "2026-11-13", stale: false }, imageCost: { model: "Nano Banana Pro", k2: 1, k4: 1.25 },
+  toolCosts: { packshot2k: 1, packshot4k: 2, thumbnail: 2, grovshotAnalysis: 5, grovshotShot: 2, grovshotMaxShots: 10 }, cards,
 });
 const renderCards = (cards: PricingCardsDoc | null, layout: "wide" | "phone" = "wide", lang: Lang = "pl") =>
   renderToStaticMarkup(createElement(I18nProvider, { locale: lang, dict: DICTS[lang] as never,

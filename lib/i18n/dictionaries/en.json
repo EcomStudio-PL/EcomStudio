@@ -5059,6 +5059,25 @@
       },
       "creditsAnnualLater": "From {date}: yearly plan — {n} credits in the first tranche, the next ones monthly (never 12 months at once).",
       "creditsMonthlyLater": "From {date}: the new plan with its full pool of {n} credits once the first month is paid."
+    },
+    "preview": {
+      "title": "With this plan you can create up to",
+      "packshots": "Packshots",
+      "thumbnails": "Thumbnails",
+      "grovshot": "GrovShot photos",
+      "how": "How do we calculate this?",
+      "modalTitle": "How do we calculate this?",
+      "packshotTitle": "Packshot",
+      "size": "{size} — {c} cr.",
+      "thumbnailTitle": "Thumbnail",
+      "thumbnailBody": "{c} cr. + optionally {r} cr. for each retouched element.",
+      "grovshotTitle": "GrovShot",
+      "grovshotRowOne": "{n} photo — {c} cr.",
+      "grovshotRowFew": "{n} photos — {c} cr.",
+      "grovshotRow": "{n} photos — {c} cr.",
+      "grovshotNote": "A set is for one product: the product analysis ({a} cr.) is charged once per set and each shot costs {s} cr. One set holds up to {max} photos.",
+      "explain": "These numbers show the maximum use of the whole credit pool on the chosen tool. The actual cost depends on your generation settings.",
+      "alternative": "Each number is a separate way to use the whole pool — they don't add up. Based on the credits granted every month (annual plans too)."
     }
   },
   "mobilenav": {

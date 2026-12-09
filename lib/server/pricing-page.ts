@@ -16,6 +16,9 @@ import { PRICING_PAGE } from "@/components/plan/pricing-config";
 import { readCardsDoc, type PricingCardsDoc } from "@/components/plan/card-features";
 import { planChangesEnabled } from "@/lib/server/plan-change";
 import { stripePublishableKey } from "@/lib/stripe/publishable";
+import { GROVSHOT_SERVICES } from "@/lib/server/tool-prices";
+import { SHOTS_MAX } from "@/lib/generator/studio";
+import type { ToolCosts } from "@/lib/plans/credit-preview";
 import type {
   PlanChangeView, PricingPackView, PricingPageData, PricingPlanView, PricingTierView, PricingViewer,
 } from "@/components/plan/pricing-types";
@@ -67,7 +70,7 @@ export async function loadPricingPage(supabase: Client): Promise<PricingPageData
   const { data: { user } } = await supabase.auth.getUser();
   const workspace = user ? await getCurrentWorkspace(supabase, user.id) : null;
 
-  const [{ data: planRows, error: planError }, { data: packRows, error: packError }, liveSub, gate, costRow, fx, cards] = await Promise.all([
+  const [{ data: planRows, error: planError }, { data: packRows, error: packError }, liveSub, gate, costRow, fx, cards, serviceRows] = await Promise.all([
     supabase.from("subscription_plans").select(PLAN_COLUMNS).eq("active", true).order("sort_order"),
     supabase.from("credit_packages").select(PACK_COLUMNS).eq("active", true).order("sort_order"),
     workspace
@@ -75,14 +78,18 @@ export async function loadPricingPage(supabase: Client): Promise<PricingPageData
         .eq("workspace_id", workspace.id).in("status", LIVE_STATUSES).limit(1)
       : Promise.resolve({ data: null }),
     workspace ? requireActivePaidPlan(supabase, workspace, now) : Promise.resolve(null),
-    // ai_models is readable only with a session; a visitor's card simply
-    // omits the "≈ N images" lines rather than guessing them.
-    user
-      ? supabase.from("ai_models").select("display_name, pricing")
-        .eq("model_identifier", PRICING_PAGE.costReferenceModel).eq("active", true).limit(1)
-      : Promise.resolve({ data: null }),
+    // The reference model's per-size price. A visitor's server request may
+    // read it too (the server token rides on this client, 0171): the V4.04
+    // "Z tym pakietem stworzysz do" box needs the Packshot price for everyone.
+    // The signed-in-only "≈ N images" basis note keeps its old rule below.
+    supabase.from("ai_models").select("display_name, pricing")
+      .eq("model_identifier", PRICING_PAGE.costReferenceModel).eq("active", true).limit(1),
     usdPlnRate(supabase).catch(() => null),
     readPricingCards(supabase),
+    // V4.04: the tool prices the box divides by — the rows the tools charge
+    // with (public under RLS). Same Promise.all: no extra round trip.
+    supabase.from("service_catalog").select("slug, credits_cost, enabled")
+      .in("slug", [GROVSHOT_SERVICES.analysis, GROVSHOT_SERVICES.image2k, THUMBNAIL_SERVICE]),
   ]);
   // An unreadable catalogue is an outage, not an empty offer: a page of "not
   // on sale" cards would be a false statement. The route's error boundary
@@ -98,8 +105,9 @@ export async function loadPricingPage(supabase: Client): Promise<PricingPageData
       live: ((liveSub.data ?? [])[0] as ViewerFacts["live"]) ?? null,
       gate,
       plan,
-      cost: ((costRow.data ?? [])[0] as ViewerFacts["cost"]) ?? null,
+      cost: user ? (((costRow.data ?? [])[0] as ViewerFacts["cost"]) ?? null) : null,
     },
+    toolCosts: toolCostsFrom(((costRow.data ?? [])[0] as ViewerFacts["cost"]) ?? null, (serviceRows.data ?? []) as ServiceRow[]),
     now,
     payments: paymentsEnabled(),
     fx,
@@ -182,6 +190,8 @@ export function buildPricingPage(input: {
   payments: boolean;
   offer?: PricingOffer;
   fx?: FxRate | null;
+  /** V4.04: the per-tool costs of the plan cards' preview box. */
+  toolCosts?: ToolCosts;
 }): PricingPageData {
   const { now, payments, viewer: facts } = input;
   const offer = input.offer ?? PRICING_OFFER;
@@ -264,5 +274,36 @@ export function buildPricingPage(input: {
     imageCost: facts.cost && (credit("2K") !== null || credit("4K") !== null)
       ? { model: facts.cost.display_name ?? PRICING_PAGE.costReferenceModel, k2: credit("2K"), k4: credit("4K") }
       : null,
+    toolCosts: input.toolCosts ?? null,
   };
+}
+
+/* ── V4.04: the costs behind "Z tym pakietem stworzysz do" ─────────────── */
+
+/** Miniaturka's base price (lib/server/tool-prices.ts: tool_thumbnail). */
+const THUMBNAIL_SERVICE = "tool_thumbnail";
+
+type ServiceRow = { slug: string; credits_cost: number | string | null; enabled: boolean | null };
+
+/**
+ * The preview's costs, from the rows the tools charge with: Packshot = the
+ * reference model's 2K/4K price (ai_models.pricing — what Packshot bills),
+ * Miniaturka = tool_thumbnail, GrovShot = prompt_generation once per session
+ * + grovshot_image_2k per shot, up to the generator's SHOTS_MAX shots. A row
+ * that is missing or switched off → null: the box is left out, never guessed.
+ */
+export function toolCostsFrom(model: ViewerFacts["cost"], services: ServiceRow[]): ToolCosts {
+  const svc = (slug: string) => {
+    const row = services.find((r) => r.slug === slug);
+    const n = row && row.enabled !== false ? Number(row.credits_cost) : Number.NaN;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const pricing = model?.pricing && typeof model.pricing === "object" ? model.pricing as Record<string, unknown> : null;
+  const size = (k: string) => (typeof pricing?.[k] === "number" && (pricing[k] as number) > 0 ? pricing[k] as number : null);
+  const thumbnail = svc(THUMBNAIL_SERVICE);
+  const grovshotAnalysis = svc(GROVSHOT_SERVICES.analysis);
+  const grovshotShot = svc(GROVSHOT_SERVICES.image2k);
+  const packshot2k = size("2K");
+  if (thumbnail === null || grovshotAnalysis === null || grovshotShot === null || packshot2k === null) return null;
+  return { packshot2k, packshot4k: size("4K"), thumbnail, grovshotAnalysis, grovshotShot, grovshotMaxShots: SHOTS_MAX };
 }
