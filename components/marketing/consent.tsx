@@ -208,27 +208,31 @@ export function ConsentGate({ category, children }: { category: "analytics" | "m
 function ConsentBanner() {
   const { t } = useI18n();
   const { save, openSettings } = useConsent();
+  /*
+    V4.02 — COMPACT. The same three choices, the same policy link, the same
+    consent record; less of the screen: on a phone the old card (heading,
+    four-line text, three stacked buttons) took 40–50% of the viewport. Now one
+    short paragraph and the three buttons in one row (a card bar on desktop).
+    The heading is the region's accessible name, not a second line of text.
+    Above a visible bottom dock it sits over the dock instead of on it
+    (`consent-banner` in globals.css), and always clear of the home indicator.
+  */
   return (
     <div role="region" aria-label={t("legal.consent.title")} data-consent-banner
-      className="fixed inset-x-0 bottom-0 z-[70] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4">
-      <div className="overlay mx-auto w-full max-w-3xl rounded-2xl border border-line p-4 shadow-e3 sm:p-5">
-        <div className="flex items-start gap-3">
-          <Cookie size={18} aria-hidden className="mt-0.5 hidden shrink-0 text-accent sm:block" />
-          <div className="min-w-0">
-            <p className="font-display text-[15px] font-semibold text-ink">{t("legal.consent.title")}</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted">
-              {t("legal.consent.body")}{" "}
-              <Link href="/polityka-cookies" className="font-medium text-accent underline-offset-2 hover:underline">
-                {t("legal.cookiesShort")}
-              </Link>
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:justify-end">
-          <Button variant="ghost" size="sm" onClick={openSettings}>{t("legal.consent.settings")}</Button>
+      className="consent-banner fixed inset-x-0 bottom-0 z-[70] px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4">
+      <div className="overlay mx-auto w-full max-w-3xl rounded-2xl border border-line p-3 shadow-e3 sm:flex sm:items-center sm:gap-4 sm:p-4">
+        <p className="text-[12.5px] leading-snug text-muted sm:min-w-0 sm:flex-1 sm:text-[13px] sm:leading-relaxed">
+          <Cookie size={15} aria-hidden className="mr-1.5 hidden align-[-2px] text-accent sm:inline" />
+          {t("legal.consent.bodyShort")}{" "}
+          <Link href="/polityka-cookies" className="font-medium text-accent underline-offset-2 hover:underline">
+            {t("legal.cookiesShort")}
+          </Link>
+        </p>
+        <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:mt-0 sm:flex sm:shrink-0 sm:gap-2">
+          <Button variant="ghost" size="sm" className="max-sm:!px-1.5" onClick={openSettings}>{t("legal.consent.settings")}</Button>
           {/* Reject and accept look alike on purpose: neither is the "easy" one. */}
-          <Button variant="secondary" size="sm" onClick={() => save(false, false, "banner")}>{t("legal.consent.rejectAll")}</Button>
-          <Button variant="secondary" size="sm" onClick={() => save(true, true, "banner")}>{t("legal.consent.acceptAll")}</Button>
+          <Button variant="secondary" size="sm" className="max-sm:!px-1.5" onClick={() => save(false, false, "banner")}>{t("legal.consent.rejectAll")}</Button>
+          <Button variant="secondary" size="sm" className="max-sm:!px-1.5" onClick={() => save(true, true, "banner")}>{t("legal.consent.acceptAll")}</Button>
         </div>
       </div>
     </div>

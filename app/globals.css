@@ -2273,3 +2273,14 @@ html:has([data-ice-launch]:not([data-ice-launch="compact"])) [data-home-footer] 
 [data-home-footer] [data-site-footer] > div:last-child {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom) + var(--home-footer-room) + var(--home-footer-fab));
 }
+
+/* V4.02 — the consent banner above a visible bottom dock (phones and tablets,
+   where the dock is shown: it is lg:hidden), never on top of it: the dock stays
+   usable and the banner stays clear of the home indicator (the dock already
+   pads for it). Without :has() support the banner overlaps the dock, as before. */
+@media (max-width: 1023.98px) {
+  html:has(nav[data-dock]) .consent-banner {
+    bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+    padding-bottom: 0.25rem;
+  }
+}
