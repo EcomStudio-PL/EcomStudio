@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n/provider";
 import { allDefaults, menuBadge, menuVisible, type AvailabilityMap } from "@/lib/features";
 import { DOCK_SLOTS, dockSlotActive } from "@/lib/bottom-nav";
@@ -47,6 +48,14 @@ export function CustomerBottomNav({ availability, isAdmin = false, guest = false
   const { t } = useI18n();
   const pathname = usePathname();
   const auth = useOptionalAuthDialog();
+  const router = useRouter();
+  // A guest's public-tool slot warms its route once, on intent (see below).
+  const warmed = useRef<Set<string>>(new Set());
+  const warm = (href: string) => {
+    if (warmed.current.has(href)) return;
+    warmed.current.add(href);
+    try { router.prefetch(href); } catch { /* only the tap's head start is lost */ }
+  };
   const avail = availability ?? allDefaults();
   // A DISABLED module leaves the dock (its URL 404s anyway); a restricted one
   // keeps its slot with a small warning dot — the page itself explains.
@@ -61,6 +70,7 @@ export function CustomerBottomNav({ availability, isAdmin = false, guest = false
 
   return (
     <nav
+      data-dock
       className="fixed inset-x-0 bottom-0 z-40 lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label={t("topnav.primary")}
@@ -88,14 +98,22 @@ export function CustomerBottomNav({ availability, isAdmin = false, guest = false
               href={s.href}
               // A guest's dock (always on screen) used to FULL-prefetch the
               // public tools while the first screen was still loading — ~260 KB
-              // of RSC and route JS competing with the hero on a phone. A guest
-              // now gets the default prefetch (the route's loading shell; the
-              // page itself on the tap). Signed in: unchanged (V4.01).
-              prefetch={!guest ? true : isPublicToolPath(s.href) ? null : false}
+              // of RSC and route JS competing with the hero on a phone. V4.01
+              // cut that to the default prefetch; V4.02: a guest prefetches
+              // nothing on sight — a public tool warms on intent (pointer,
+              // finger down, focus), a gated slot opens the dialog and needs
+              // no route at all. Signed in: unchanged.
+              prefetch={!guest}
+              onPointerEnter={guest && isPublicToolPath(s.href) ? () => warm(s.href) : undefined}
+              onTouchStart={guest && isPublicToolPath(s.href) ? () => warm(s.href) : undefined}
+              onFocus={guest && isPublicToolPath(s.href) ? () => warm(s.href) : undefined}
               onClick={guest && auth && !isPublicToolPath(s.href) ? (e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
-                auth.open("login", s.href);
+                // V4.02: a visitor reaching for Start, Biblioteka or Profil
+                // is offered an account first; „Masz już konto? Zaloguj się”
+                // is one click away in the same dialog.
+                auth.open("register", s.href);
               } : undefined}
               aria-current={active ? "page" : undefined}
               className={cn(slotClass, s.primary ? "text-ink" : active ? "text-accent" : "text-faint")}

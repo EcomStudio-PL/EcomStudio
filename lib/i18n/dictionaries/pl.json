@@ -150,6 +150,7 @@
     "fullName": "Imię i nazwisko",
     "signIn": "Zaloguj się",
     "signUp": "Załóż konto",
+    "registerLink": "Zarejestruj się",
     "noAccount": "Nie masz jeszcze konta?",
     "haveAccount": "Masz już konto?",
     "forgotPassword": "Nie pamiętasz hasła?",
@@ -5162,6 +5163,7 @@
     "consent": {
       "title": "Pliki cookies i prywatność",
       "body": "Używamy niezbędnych plików cookies, aby serwis działał. Za Twoją zgodą użyjemy też cookies analitycznych (Google Analytics) i marketingowych (Meta Pixel), żeby mierzyć ruch i skuteczność reklam. Możesz zmienić decyzję w każdej chwili w stopce strony.",
+      "bodyShort": "Używamy niezbędnych cookies. Za Twoją zgodą także analitycznych (Google Analytics) i marketingowych (Meta Pixel). Zmienisz to w stopce.",
       "settings": "Ustawienia",
       "rejectAll": "Odrzucam",
       "acceptAll": "Akceptuję",

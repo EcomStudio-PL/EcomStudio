@@ -194,7 +194,7 @@ const root = [
   "legal.consent.acceptAll",
   "legal.consent.analytics",
   "legal.consent.analyticsBody",
-  "legal.consent.body",
+  "legal.consent.bodyShort",
   "legal.consent.gpc",
   "legal.consent.marketing",
   "legal.consent.marketingBody",

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/home/intent-link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { statusBadge, type ItemState, type ItemStatus } from "@/lib/seller-home-model";

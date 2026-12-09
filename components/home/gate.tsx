@@ -34,7 +34,7 @@ import type { AuthMode } from "@/lib/auth-routes";
  * the product legible to somebody who has not signed up yet.
  */
 export function Gate({
-  href, signedIn, children, className, ariaLabel, onGated, mode = "login",
+  href, signedIn, children, className, ariaLabel, onGated, mode = "register",
 }: {
   href: string;
   signedIn: boolean;
@@ -43,9 +43,10 @@ export function Gate({
   ariaLabel?: string;
   /** Extra work on the gated click — analytics, closing a sheet. Optional. */
   onGated?: () => void;
-  /** Which side of the SAME dialog a visitor lands on. "Wypróbuj za darmo" is
-   *  an invitation to open an account, so it opens on registration; opening a
-   *  tool asks a returning customer to sign in. */
+  /** Which side of the SAME dialog a visitor lands on. V4.02 (owner's
+   *  decision): a visitor who reaches for something that needs an account is
+   *  offered one — registration first, with „Masz już konto? Zaloguj się”
+   *  one click away. "login" stays available for a caller that means it. */
   mode?: AuthMode;
 }) {
   const auth = useAuthDialog();
@@ -100,7 +101,8 @@ export function GateButton({
       disabled={disabled}
       data-gated={signedIn ? undefined : "1"}
       className={className}
-      onClick={() => { if (signedIn) onRun?.(); else auth.open("login", next); }}
+      // V4.02: registration first for a visitor (see Gate's `mode`).
+      onClick={() => { if (signedIn) onRun?.(); else auth.open("register", next); }}
     >
       {children}
     </button>

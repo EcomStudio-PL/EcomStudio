@@ -551,7 +551,9 @@ async function main() {
     const route = readFileSync("app/page.tsx", "utf8");
     check("'/' allows pinch zoom while it is the launch page", /export async function generateViewport/.test(route) && /maximumScale: 5, userScalable: true/.test(route));
     check("og:image falls back to the 1200×630 JPEG", /\/launch\/og\.jpg/.test(route) && /width: 1200, height: 630/.test(route));
-    check("the root client scope carries prelaunchUi", (SCOPES.root as readonly string[]).includes("prelaunchUi"));
+    // V4.02: scopes list key paths; that every prelaunchUi key the page renders
+    // is among them is proven by test:i18n:scopes (B and H).
+    check("the root client scope carries prelaunchUi", (SCOPES.root as readonly string[]).some((e) => e === "prelaunchUi" || e.startsWith("prelaunchUi.")));
     try {
       const sharp = (await import("sharp")).default;
       const meta = await sharp("public/launch/og.jpg").metadata();

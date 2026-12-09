@@ -42,7 +42,7 @@ export function DropDoor({ href, signedIn, className, children }: {
   const go = () => {
     if (!href) return;
     if (signedIn) router.push(href);
-    else auth.open("login", href);
+    else auth.open("register", href); // V4.02: registration first for a visitor
   };
 
   return (

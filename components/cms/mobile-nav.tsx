@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { CmsLink as Link } from "@/components/cms/link";
 import { Menu, X } from "lucide-react";
 
 /**

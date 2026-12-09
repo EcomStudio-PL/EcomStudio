@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CmsLink as Link } from "@/components/cms/link";
 import { ArrowUp } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";

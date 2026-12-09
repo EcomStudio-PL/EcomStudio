@@ -144,10 +144,10 @@ export function LoginForm({ next, error, email, onSwitch, showSignup = true }: {
           {t("auth.noAccount")}{" "}
           {onSwitch ? (
             <button type="button" onClick={() => onSwitch("register")} className={linkClass}>
-              {t("auth.signUp")}
+              {t("auth.registerLink")}
             </button>
           ) : (
-            <Link href="/register" className={linkClass}>{t("auth.signUp")}</Link>
+            <Link href="/register" className={linkClass}>{t("auth.registerLink")}</Link>
           )}
         </p>
       )}

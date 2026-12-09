@@ -150,6 +150,7 @@
     "fullName": "Full name",
     "signIn": "Sign in",
     "signUp": "Create account",
+    "registerLink": "Sign up",
     "noAccount": "Don't have an account yet?",
     "haveAccount": "Already have an account?",
     "forgotPassword": "Forgot your password?",
@@ -5162,6 +5163,7 @@
     "consent": {
       "title": "Cookies and privacy",
       "body": "We use essential cookies to make the service work. With your consent we also use analytics cookies (Google Analytics) and marketing cookies (Meta Pixel) to measure traffic and ad performance. You can change your choice at any time in the page footer.",
+      "bodyShort": "We use essential cookies. With your consent, also analytics (Google Analytics) and marketing (Meta Pixel) cookies. You can change this in the footer.",
       "settings": "Settings",
       "rejectAll": "Reject",
       "acceptAll": "Accept",

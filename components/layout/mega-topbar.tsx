@@ -355,7 +355,8 @@ function MegaPanel({ which, t, avail, isAdmin, onNavigate, guest = false, menuIt
         if (!href || !href.startsWith("/")) return;
         e.preventDefault();
         onNavigate();
-        auth.open("login", href);
+        // V4.02: registration first for a visitor reaching for a tool.
+        auth.open("register", href);
       }}
       className={cn(
         "overlay animate-pop rounded-2xl shadow-e4",

@@ -6,6 +6,7 @@ import { loadPublicSellerHome } from "@/lib/server/seller-home";
 import { guestReadClient } from "@/lib/server/public-tools";
 import { GuestShell } from "@/components/public-tools/guest-shell";
 import { SellerHomeView } from "./seller-home";
+import { GuestIntentPrefetch } from "@/components/home/intent-link";
 
 /**
  * THE PUBLIC FRONT DOOR (04.12.2026) — "/" when the CMS `app` page is the
@@ -40,7 +41,10 @@ export async function PublicSellerHome({ preview = false }: { preview?: boolean 
   return (
     <I18nScope dict={appDict}>
       <GuestShell preview={preview} scoped={false}>
-        <SellerHomeView data={data} t={t} locale={locale} />
+        {/* V4.02: a visitor's links warm on intent, not on sight (intent-link.tsx). */}
+        <GuestIntentPrefetch>
+          <SellerHomeView data={data} t={t} locale={locale} />
+        </GuestIntentPrefetch>
       </GuestShell>
     </I18nScope>
   );

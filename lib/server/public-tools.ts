@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
@@ -71,12 +71,27 @@ export async function requestPath(): Promise<string> {
   }
 }
 
+/** A Supabase session cookie (`sb-<ref>-auth-token`, chunked `.0`, `.1`…). */
+const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
+
 /**
- * The sign-in dialog with a returnTo, exactly as the middleware has always
- * sent a visitor who opened a protected page.
+ * The auth dialog with a returnTo, for a visitor who opened a tool page that
+ * needs an account.
+ *
+ * V4.02 (owner's decision): somebody who has never signed in is offered an
+ * account — registration first, „Masz już konto? Zaloguj się” one click away
+ * in the same dialog. A browser that still carries a session cookie the
+ * server could not turn into a user is a session that EXPIRED: that person
+ * has an account, so they get the sign-in side, as before.
  */
-export function signInRedirect(path: string): never {
-  redirect(authModalUrl("login", path ? { next: path } : undefined));
+export async function signInRedirect(path: string): Promise<never> {
+  let returning = false;
+  try {
+    returning = (await cookies()).getAll().some((c) => SESSION_COOKIE.test(c.name));
+  } catch {
+    returning = false;
+  }
+  redirect(authModalUrl(returning ? "login" : "register", path ? { next: path } : undefined));
 }
 
 /**
@@ -85,7 +100,8 @@ export function signInRedirect(path: string): never {
  *   an admin in guest preview          → a guest (preview) — switch or not;
  *                                        404 where a visitor would get one
  *   anyone signed in                   → a member, as before
- *   nobody, switch OFF                 → the sign-in dialog (as before)
+ *   nobody, switch OFF                 → the auth dialog (register; sign-in
+ *                                        after an expired session)
  *   nobody, switch ON, not listed      → 404: the tool does not exist for them
  *   nobody, switch ON, listed          → a guest
  *
@@ -105,7 +121,7 @@ export const publicToolAudience = cache(async (path: string): Promise<ToolAudien
   if (user) return { kind: "member" };
   const supabase = await createClient();
   const isPublic = own === PUBLIC_CATALOGUE_PATH || publicToolForPath(own) !== null;
-  if (!isPublic || !(await getPublicToolsFlag(supabase)).enabled) signInRedirect((await requestPath()) || own);
+  if (!isPublic || !(await getPublicToolsFlag(supabase)).enabled) await signInRedirect((await requestPath()) || own);
   if (own !== PUBLIC_CATALOGUE_PATH && !(await listedToolPaths(supabase)).has(own)) notFound();
   return { kind: "guest", preview: false };
 });

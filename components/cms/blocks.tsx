@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CmsLink as Link } from "@/components/cms/link";
 import { ArrowUpRight, Check, Clock, Gift, Mail, Minus, Quote, ShieldCheck, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CmsBlock, CmsBlockContent, CmsItem } from "@/lib/cms";

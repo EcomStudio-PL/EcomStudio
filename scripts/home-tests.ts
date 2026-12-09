@@ -273,7 +273,7 @@ check("a dropped file is never read, stored or sent — the drop opens the same 
   !/FileReader|fetch\(|upload|storage|arrayBuffer|\.files\[|getAsFile/.test(drop)
   && /onDrop=\{\(e\) => \{[\s\S]*?e\.preventDefault\(\);[\s\S]*?go\(\);/.test(drop));
 check("with no open door, a held file is refused rather than accepted", /dropEffect = href \? "copy" : "none"/.test(drop));
-check("a press on the box opens the same door as its button", /auth\.open\("login", href\)/.test(drop) && /router\.push\(href\)/.test(drop));
+check("a press on the box opens the same door as its button", /auth\.open\("register", href\)/.test(drop) && /router\.push\(href\)/.test(drop));
 check("the highlight counts enters and leaves (no relatedTarget: WebKit reports it null)",
   /depth\.current/.test(drop) && !/relatedTarget/.test(drop));
 check("a clip plays only while it is on screen", /else el\.pause\(\)/.test(code("components/media/slot-video.tsx")));

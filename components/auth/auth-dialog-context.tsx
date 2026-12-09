@@ -155,6 +155,43 @@ export function AuthDialogProvider({ children }: { children: React.ReactNode }) 
     if (mode === "register") trackEvent("signup_cta_click", { source: options?.intent ?? "cta" });
   }, []);
 
+  /**
+   * V4.02 — A LINK TO /register OR /login OPENS THE DIALOG WHERE IT IS.
+   *
+   * Those two routes are server redirects to `/?auth=…` (kept: a new tab, an
+   * old bookmark, a link without JavaScript still land in the dialog). Followed
+   * by the router, one click on a CMS button cost a navigation to /register,
+   * a server render of the redirect and a second navigation back to "/" — and
+   * GA4 counted the /register waypoint as a page_view whenever that took longer
+   * than its settle window (V4.01 report). A plain left click on such a link,
+   * wherever it is rendered — CMS blocks, banners, the site bar, a form —
+   * now opens the dialog in the same tick, without leaving the page, so the
+   * address keeps its UTM / fbclid parameters.
+   *
+   * Capture phase on `document`, so it runs before next/link's own handler
+   * (Link honours defaultPrevented) and AFTER the visual editor's window-level
+   * capture listener, which holds every link while editing. A link carrying an
+   * `error` / `email` bounce is left to the server route, which owns those.
+   */
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (!a || a.hasAttribute("download")) return;
+      const target = a.getAttribute("target");
+      if (target && target !== "_self") return;
+      let url: URL;
+      try { url = new URL(a.getAttribute("href") ?? "", window.location.href); } catch { return; }
+      if (url.origin !== window.location.origin) return;
+      const mode: AuthMode | null = url.pathname === "/register" ? "register" : url.pathname === "/login" ? "login" : null;
+      if (!mode || url.searchParams.has("error") || url.searchParams.has("email")) return;
+      e.preventDefault();
+      open(mode, url.searchParams.get("next") ?? undefined);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [open]);
+
   const switchTo = useCallback((mode: AuthMode) => {
     setState((prev) => {
       // The previous attempt's error and prefill belong to that attempt; the
