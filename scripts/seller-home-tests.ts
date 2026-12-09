@@ -143,8 +143,11 @@ const FROZEN: readonly [string, string][] = [
   ["lib/home-sections.ts", "d2a57f246d437d09545d3020943b613183e5c77668ebb4fd7122f612ad68cdb9"],
   ["lib/home-picks.ts", "c01b282598d0c5bff6768dee3bbf2f43429ba72ecf1ea3f040df41d274910fc6"],
   ["components/home/card-art.tsx", "b7c8b8bba3317e7fe64e9b9f29acfb11c7d91756a957416b4846a10a3b1b2faa"],
-  ["components/home/drop-door.tsx", "25be913f198769d0f3e659694858fad373baf54c544d4cda231f8811f4e93ceb"],
-  ["components/home/gate.tsx", "79533aaab1cd3dfa432ce102efca034d52a5c716c521a1ea967f38143511949f"],
+  // Re-pinned by V4.02 (registration first): a visitor's drop zone, Gate and
+  // GateButton open the SAME dialog on "register" instead of "login" (Gate's
+  // default `mode`); nothing else in either file moved.
+  ["components/home/drop-door.tsx", "b78f92bc44a5dbe14e0cd60d33b6e9961f4be886e4efaecf9f11d112c2ec7b12"],
+  ["components/home/gate.tsx", "0d266f10528ca026e0b90f700fd28490c0ad5df82e9b6238f4d5040c455bcf77"],
   ["components/home/grovshot-banner.tsx", "987f1ece23fa4dcc42f7b23d7734cefb4f7755c74f82081d2bab0bfc06583d0f"],
   ["components/home/home-gallery.tsx", "dd9597815b72497e81ace369a5173530ca3bd1db4460cdc4ab0be1a17e62c4f0"],
   ["components/home/product-cards.tsx", "31faf2e26a61a57c5ab8425e55f67b8be62e60cdcda3a5e637db5a1c6de0c7e0"],
@@ -186,7 +189,11 @@ const FROZEN: readonly [string, string][] = [
   // Re-pinned by V4.01 (performance): a visitor's dock prefetches the public
   // tools with the DEFAULT prefetch (null) instead of a full one — one prop
   // value; a member's dock (prefetch true) and every click are unchanged.
-  ["components/layout/customer-bottom-nav.tsx", "ee4b554f5e9b385d1722aa31223e3132ec89a49ec6b1c88eda814400c4ba70ea"],
+  // Re-pinned by V4.02: `data-dock` on the nav (the consent banner sits above
+  // it); a visitor's dock prefetches nothing on sight — a public tool warms
+  // its route on intent (pointer, touch, focus); account slots open the
+  // dialog on "register". A member's dock is unchanged.
+  ["components/layout/customer-bottom-nav.tsx", "d548e35220444037c359f5f36405f476e84b75132266394afdc49d19eb134cbd"],
   // Re-pinned by Premiera: the „Obrazy” list (the header's own rows),
   // „Pomoc” → /kontakt, GrovNews listed for staff only.
   // 03.12.2026 pre-launch: + the unconditional GrovNews (/blog) tile — reviewed.
@@ -296,7 +303,9 @@ check("…a signed-in customer (not previewing as a guest) is sent to /home",
 {
   const pub = code("components/seller-home/public-home.tsx");
   check("…the public copy is SellerHomeView inside GuestShell, fed by loadPublicSellerHome through the guest reader",
-    /<GuestShell preview=\{preview\} scoped=\{false\}>/.test(pub) && /getScopedDictionary\("app"\)/.test(pub) && /<SellerHomeView /.test(pub) && /loadPublicSellerHome\(supabase, guestReadClient\(\)\)/.test(pub));
+    // V4.02: the front door carries its own `home` scope (key paths of what
+    // SellerHomeView renders) instead of the signed-in app's whole `app` one.
+    /<GuestShell preview=\{preview\} scoped=\{false\}>/.test(pub) && /getScopedDictionary\("home"\)/.test(pub) && /<SellerHomeView /.test(pub) && /loadPublicSellerHome\(supabase, guestReadClient\(\)\)/.test(pub));
   const loader = code("lib/server/seller-home.ts");
   const pubFn = loader.slice(loader.indexOf("export async function loadPublicSellerHome"));
   check("…and that loader reads no account: no wallet, workspace, profile, subscription, banner or admin read",
@@ -394,7 +403,8 @@ check("…a keyboard focus no identical view shows is brought in at rest too (Ta
   /if \(focus >= 0 && shown === undefined && document\.activeElement\?\.matches\(":focus-visible"\)\) \{\s*revealRef\.current\(focus, focus < best \? -1 : 1\);/.test(loopRail));
 check("…anything focusable a copy renders later (a clip's controls) gets tabindex -1 too",
   /"video", "audio", "iframe", "\[tabindex\]"/.test(loopRail) && /new MutationObserver\(quiet\)/.test(loopRail) && /setAttribute\("tabindex", "-1"\)/.test(loopRail));
-check("…a copy never preloads its picture (only the first real cards may)", /priority=\{!copy && index < 5\}/.test(carousel));
+// V4.02: only the first two real cards (what a phone shows: one + a peek).
+check("…a copy never preloads its picture (only the first real cards may)", /priority=\{!copy && index < 2\}/.test(carousel));
 check("the copies before the list come after hydration, and the strip moves by their width in the same frame (no SSR jump)",
   /useLayoutEffect\(\(\) => \{ setReady\(true\); \}, \[\]\)/.test(loopRail) && /positioned\.current = true;\s*jump\(g\.track, g\.track\.scrollLeft \+ g\.origin\)/.test(loopRail));
 check("at rest over the copies the strip moves — instantly, by one list's width — onto the real cards (the focused one kept in view)",
