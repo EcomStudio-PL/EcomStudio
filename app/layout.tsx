@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/space-grotesk";
+// The fontsource faces (Inter, Space Grotesk), generated into one file with
+// the Polish letters split off the 85 KB latin-ext file (V4.02,
+// scripts/subset-fonts.py) — same files, descriptors and look.
+import "./fonts/fonts.css";
 import { ThemeProvider } from "next-themes";
 import { ThemeColorSync } from "@/components/layout/theme-color-sync";
 import { AppToaster } from "@/components/ui/toaster";
