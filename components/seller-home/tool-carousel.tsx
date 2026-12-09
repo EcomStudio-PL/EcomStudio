@@ -92,7 +92,11 @@ export function ToolCarousel({ data, t, locale }: { data: SellerHomeData; t: T; 
         className={cn("group block min-w-0 rounded-xl outline-offset-2", flagged(x.flags))}>
         <span className={cn("relative block overflow-hidden rounded-xl ring-1 ring-inset ring-[rgb(var(--glass-border)/0.14)]",
           live && "transition-shadow duration-300 group-hover:shadow-[0_16px_34px_-18px_rgb(var(--accent)/0.7)]")}>
-          {/* The tile's own /home picture first (its slot, 27.11.2026), then
+          {/* V4.02: eager (and preloaded) only the first two tiles — on a
+              phone the one in view and the one peeking in; the rest load
+              lazily (on a wide screen they are in view, so they load at
+              once) instead of competing with the LCP picture for the line.
+              The tile's own /home picture first (its slot, 27.11.2026), then
               its tool's card picture shared with /tools, the shipped example,
               the placeholder. A loop copy never fetches ahead: SlotVideo
               loads only near the viewport, <img> lazily. */}
@@ -100,7 +104,7 @@ export function ToolCarousel({ data, t, locale }: { data: SellerHomeData; t: T; 
             home={home} tile
             admin={slot ? { slot, slots: data.slots } : null}
             shipped={live ? SHIPPED_TOOL_PHOTO[x.item] ?? null : null}
-            dim={!live} label={x.name} hint={hint} priority={!copy && index < 5}
+            dim={!live} label={x.name} hint={hint} priority={!copy && index < 2}
             sizes={sizes}
             className={cn("rounded-xl", live && "transition-transform duration-500 ease-out group-hover:scale-[1.025] motion-reduce:transition-none motion-reduce:group-hover:scale-100")} />
           <StatusBadge status={x.state.status} t={t} className="absolute left-2 top-2" />

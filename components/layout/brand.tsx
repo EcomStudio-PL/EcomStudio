@@ -60,13 +60,19 @@ function sources(name: keyof typeof COPIES, width: number, sizes?: string) {
 }
 
 /** The symbol alone — compact chrome, collapsed rails, small surfaces. */
-export function BrandMark({ size = 28 }: { size?: number }) {
+export function BrandMark({ size = 28, lazy = false }: {
+  size?: number;
+  /** V4.02: for a mark CSS hides at most widths (the topbar's stand-in below
+   *  360 px) — lazy, so it is not preloaded and fetched where it never shows. */
+  lazy?: boolean;
+}) {
   const width = Math.round(size * ICON);
   const box = { height: size, width };
   return (
     <span className="inline-flex shrink-0 items-center" style={box} aria-hidden>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img {...sources("icon-on-light", width)} alt="" width={width} height={size}
+        {...(lazy ? { loading: "lazy" as const } : {})}
         style={box} className="select-none object-contain dark:hidden" />
       {/* The dark variant waits for the dark theme (light is the default): a
           lazy image hidden by CSS is never fetched, nor preloaded by React. */}
@@ -162,7 +168,7 @@ export function Brand({
           so the brand is present at every width and duplicated at none. */}
       {!markOnly && wordmarkClassName && (
         <span className={cn("inline-flex items-center", markClassName ?? flipVisibility(wordmarkClassName))}>
-          <BrandMark size={height} />
+          <BrandMark size={height} lazy />
         </span>
       )}
     </Link>
