@@ -661,6 +661,10 @@ async function main() {
     check("Consent Mode v2: analytics granted only where mounted (after consent), ads always denied; never consentv2 denied",
       /window\.clarity\("consentv2", \{ ad_Storage: "denied", analytics_Storage: "granted" \}\)/.test(recorder)
       && (recorder.match(/consentv2/g) ?? []).length === 2 && !/analytics_Storage: "denied"/.test(recorder));
+    check("the recorder waits for the load event + an idle moment, and is never requested once stopped",
+      /afterLoadIdle\(\(\) => \{\s*if \(clarityStopped\(\)\) return;\s*const script = document\.createElement\("script"\);/.test(recorder)
+      && /if \(document\.readyState === "complete"\) idle\(\);\s*else window\.addEventListener\("load", idle, \{ once: true \}\);/.test(recorder)
+      && (recorder.match(/document\.head\.appendChild/g) ?? []).length === 1);
     check("the banner names Microsoft Clarity in every language",
       ["pl", "en", "de"].every((l) => {
         const c = (JSON.parse(readFileSync(`lib/i18n/dictionaries/${l}.json`, "utf8")) as { legal: { consent: Record<string, string> } }).legal.consent;

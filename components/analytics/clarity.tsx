@@ -16,8 +16,8 @@ import { CONSENT_COOKIE, currentConsent, readCookie } from "@/lib/marketing/cons
  *  - Only for a consent given on the banner that NAMES Clarity (V4.03 — the
  *    note in lib/analytics/clarity.ts CLARITY_NOTICE_KEY); an older analytics
  *    consent keeps GA4 and is not stretched to a recorder.
- *  - Loaded lazily, async, once per document, after the page has rendered,
- *    and only for a VISITOR on an address Clarity may record (the allowlist in
+ *  - Loaded lazily, async, once per document, after the page's load event at
+ *    an idle moment, and only for a VISITOR on an address Clarity may record (the allowlist in
  *    lib/analytics/clarity.ts). Landing anywhere else loads nothing.
  *  - A client navigation to any other address STOPS the recording and becomes
  *    a full page load (instrumentation-client.ts → clarityBeforeNavigation);
@@ -51,11 +51,28 @@ function load(id: string): void {
     window.clarity = stub;
   }
   window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted" });
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = `https://www.clarity.ms/tag/${encodeURIComponent(id)}`;
-  script.dataset.clarity = "1";
-  document.head.appendChild(script);
+  // The recorder (~30 KB, ~200 ms of script on a mid-range phone) waits for
+  // the page's load event and an idle moment, so it never competes with
+  // hydration, the LCP image or the GA4/Pixel start (V4.03, measured). Calls
+  // made meanwhile wait in the queue above; stopped meanwhile (withdrawal,
+  // leaving for a private page) → the tag is never requested at all.
+  afterLoadIdle(() => {
+    if (clarityStopped()) return;
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `https://www.clarity.ms/tag/${encodeURIComponent(id)}`;
+    script.dataset.clarity = "1";
+    document.head.appendChild(script);
+  });
+}
+
+function afterLoadIdle(run: () => void): void {
+  const idle = () => {
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 3000 });
+    else setTimeout(run, 1);
+  };
+  if (document.readyState === "complete") idle();
+  else window.addEventListener("load", idle, { once: true });
 }
 
 /** The current analytics consent was given on the banner that names Clarity. */
