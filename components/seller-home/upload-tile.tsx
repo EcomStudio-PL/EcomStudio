@@ -201,7 +201,9 @@ export function UploadTile({ tools, defaultTool, balance, pro, guest = false }: 
 
           <div className="pointer-events-none relative flex flex-col items-center">
             {shown ? (
-              <span className="relative block h-16 w-16 overflow-hidden rounded-xl shadow-e1 ring-1 ring-[rgb(var(--accent)/0.35)]">
+              // V4.03: the visitor's own photo and its file name are masked for
+              // Microsoft Clarity (an attribute only — nothing visual changes).
+              <span data-clarity-mask="true" className="relative block h-16 w-16 overflow-hidden rounded-xl shadow-e1 ring-1 ring-[rgb(var(--accent)/0.35)]">
                 {/* A local object URL of the chosen file — not an optimisable asset. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={preview} alt="" className="h-full w-full object-cover" />
@@ -215,7 +217,7 @@ export function UploadTile({ tools, defaultTool, balance, pro, guest = false }: 
               {lead}
             </p>
             {shown && (
-              <p className="mt-1 max-w-xs truncate text-[12px] font-medium text-ink/80" data-upload-file>{file.name}</p>
+              <p className="mt-1 max-w-xs truncate text-[12px] font-medium text-ink/80" data-upload-file data-clarity-mask="true">{file.name}</p>
             )}
           </div>
 

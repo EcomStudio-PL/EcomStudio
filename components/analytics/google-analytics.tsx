@@ -7,6 +7,7 @@ import {
   type AnalyticsEvent, type DataLayer, type EventParams, type Tracker,
 } from "@/lib/analytics/ga";
 import { CONSENT_COOKIE, currentConsent, readCookie } from "@/lib/marketing/consent";
+import { clarityEvent } from "@/lib/analytics/clarity-runtime";
 
 /**
  * GOOGLE ANALYTICS 4, IN ONE PLACE.
@@ -62,12 +63,16 @@ function trackerFor(): Tracker {
  */
 /** Returns whether the event was handed to the tracker (GA on, consent given). */
 export function trackEvent(name: AnalyticsEvent, params?: EventParams): boolean {
-  if (typeof window === "undefined" || !gaEnabled()) return false;
+  if (typeof window === "undefined") return false;
   // Only with an ANALYTICS consent (V4.01). Before, an event was queued into
   // dataLayer anyway and gtag.js replayed it if "accept" came later in the
   // same visit — sending what happened before the consent. Now nothing is
   // even queued without it.
   if (!currentConsent(readCookie(document.cookie, CONSENT_COOKIE))?.analytics) return false;
+  // V4.03: the same moment for Microsoft Clarity — the NAME only, and only
+  // the funnel names it takes (CLARITY_EVENTS), only while it is recording.
+  clarityEvent(name);
+  if (!gaEnabled()) return false;
   trackerFor().event(name, params);
   return true;
 }

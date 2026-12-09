@@ -53,8 +53,12 @@
  * configured at build time — with no id the policy is exactly what it was.
  * The tag comes from www.clarity.ms and loads its recorder from
  * scripts.clarity.ms; uploads go to a sharded <letter>.clarity.ms host chosen
- * at run time, which is the one place a wildcard is unavoidable. No c.bing.com:
- * ad storage is always denied, so Clarity's ad cookie sync never runs.
+ * at run time, which is the one place a wildcard is unavoidable.
+ * V4.03 (measured): Clarity's tag also requests c.clarity.ms/c.gif and
+ * c.bing.com/c.gif (Microsoft's MUID sync) even with ad storage denied — in
+ * every consent variant tried. They are images, already covered by
+ * `img-src https:`, and happen only after the analytics consent that names
+ * Clarity; nothing is added here for them.
  */
 const clarityOn = /^[a-z0-9]{6,20}$/i.test((process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ?? "").trim());
 const clarityScript = clarityOn ? " https://www.clarity.ms https://scripts.clarity.ms" : "";

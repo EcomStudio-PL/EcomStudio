@@ -37,7 +37,11 @@ import {
   EVENT_PARAM_KEYS, PRELAUNCH_EVENTS, createTracker, eventParams, gaEnabled, isAnalyticsEvent, isPrelaunchEvent,
   sanitizePageLocation, FUNNEL_EVENTS, type EventParams, type PrelaunchEvent, type Tracker,
 } from "../lib/analytics/ga";
-import { CLARITY_COOKIES, clarityMayRecord, clarityProjectId } from "../lib/analytics/clarity";
+import {
+  CLARITY_COOKIES, CLARITY_EVENTS, CLARITY_NOTICE_KEY, clarityMayRecord, clarityNoticeFor, clarityProjectId, clarityToolPath,
+  hasSessionCookie, isClarityEvent,
+} from "../lib/analytics/clarity";
+import { PUBLIC_CATALOGUE_PATH, PUBLIC_TOOLS, isPublicToolPath } from "../lib/public-tools";
 
 /*
   FAKE TIMERS, because a page_view now waits for the address to settle.
@@ -328,8 +332,12 @@ async function main() {
     check("trackEvent is exported from the one integration file",
       /export function trackEvent\(/.test(component));
     const trackBody = component.match(/export function trackEvent\([^)]*\)[^{]*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    // V4.03: the server check stays first; the consent check comes before the
+    // Clarity hand-off, and GA's own on/off before the tracker — the return
+    // value is what it was in every case.
     check("…and is a no-op on the server and without a measurement ID, before anything else",
-      /^\s*if\s*\(\s*typeof window === "undefined"\s*\|\|\s*!gaEnabled\(\)\s*\)\s*return false;/.test(trackBody),
+      /^\s*if\s*\(\s*typeof window === "undefined"\s*\)\s*return false;/.test(trackBody)
+      && /\s*if\s*\(\s*!gaEnabled\(\)\s*\)\s*return false;\s*trackerFor\(\)\.event\(name,\s*params\);/.test(trackBody),
       trackBody.trim());
     check("…then sends through the shared tracker, not one of its own",
       /trackerFor\(\)\.event\(name,\s*params\)/.test(trackBody) && !/createTracker\(/.test(trackBody));
@@ -599,17 +607,72 @@ async function main() {
 
     check("Clarity: no id → off; a malformed id → off", clarityProjectId(undefined) === null && clarityProjectId("") === null
       && clarityProjectId("abc 123") === null && clarityProjectId("<script>") === null && clarityProjectId(" k3x9q2m1p0 ") === "k3x9q2m1p0");
-    const yes: [string, string][] = [["/", ""], ["/", "?utm_source=fb&utm_campaign=x&fbclid=AbC"], ["/plany", ""], ["/blog", ""], ["/blog/jak-robic-zdjecia", ""], ["/plany/", ""]];
-    const no: [string, string][] = [
-      ["/", "?auth=register"], ["/", "?auth=login&next=%2Fhome"], ["/", "?ref_code=ABCD"], ["/", "?code=xyz"],
-      ["/home", ""], ["/library", ""], ["/checkout", ""], ["/admin", ""], ["/admin/finance", ""], ["/k/ecommerce/thumbnail", ""],
-      ["/narzedzia/packshot", ""], ["/generator", ""], ["/wypisz-sie", "?t=tok"], ["/potwierdz-zapis", ""], ["/r/ABCD", ""],
-      ["/kontakt", ""], ["/settings", ""], ["/blog/../admin", ""],
+    // V4.03 (activation): public pages + a VISITOR's public tool pages + the
+    // sign-in dialog over them (masked); never signed in, never an unknown
+    // parameter, never a token-looking fragment.
+    const yes: [string, string][] = [
+      ["/", ""], ["/", "?utm_source=fb&utm_campaign=x&fbclid=AbC"], ["/plany", ""], ["/blog", ""], ["/blog/jak-robic-zdjecia", ""], ["/plany/", ""],
+      ["/o-nas", ""], ["/kontakt", ""], ["/faq", ""], ["/regulamin", ""], ["/polityka-cookies", ""], ["/polityka-prywatnosci", ""], ["/umowa-powierzenia-danych", ""],
+      ["/k/ecommerce/thumbnail", ""], ["/narzedzia/packshot", ""], ["/generator", ""], ["/prompts", ""], ["/tools", ""], ["/tools/remove_bg", ""],
+      ["/", "?auth=register"], ["/", "?auth=login&next=%2Flibrary"], ["/", "?utm_source=fb&auth=register&next=%2Fk%2Fecommerce%2Fthumbnail"], ["/plany", "?auth=register&next=%2F"],
     ];
-    check("Clarity records ONLY public marketing pages (allowlist)", yes.every(([p, q]) => clarityMayRecord(p, q)),
+    const no: [string, string][] = [
+      ["/", "?ref_code=ABCD"], ["/", "?code=xyz"], ["/", "?auth=login&error=expired"], ["/", "?auth=login&email=a%40b.pl"],
+      ["/", "?auth=reset"], ["/", "?auth=login&next=https%3A%2F%2Fevil.example"], ["/", "?auth=login&next=%2Fhome%3Fx%3D1"], ["/", "?next=%2Fhome"],
+      ["/home", ""], ["/library", ""], ["/checkout", ""], ["/admin", ""], ["/admin/finance", ""], ["/wypisz-sie", "?t=tok"],
+      ["/potwierdz-zapis", ""], ["/r/ABCD", ""], ["/settings", ""], ["/blog/../admin", ""], ["/login", ""], ["/register", ""],
+      ["/auth/verified", ""], ["/plan", ""], ["/k/ecommerce/thumbnail/extra", ""],
+    ];
+    check("Clarity records ONLY the allowlisted public pages (incl. a visitor's tool pages and the dialog over them)", yes.every(([p, q]) => clarityMayRecord(p, q)),
       JSON.stringify(yes.filter(([p, q]) => !clarityMayRecord(p, q))));
-    check("…never the panel, generators, library, checkout, admin, token pages or the auth dialog",
+    check("…never the panel, library, checkout, admin, token pages, unknown parameters or an outside `next`",
       no.every(([p, q]) => !clarityMayRecord(p, q)), JSON.stringify(no.filter(([p, q]) => clarityMayRecord(p, q))));
+    check("…never a signed-in viewer, not even on a public page; never a token-looking fragment",
+      !clarityMayRecord("/", "", { signedIn: true }) && !clarityMayRecord("/plany", "", { signedIn: true })
+      && !clarityMayRecord("/k/ecommerce/thumbnail", "", { signedIn: true })
+      && !clarityMayRecord("/", "", { hash: "#access_token=abc&type=recovery" }) && clarityMayRecord("/", "", { hash: "#cennik" }));
+    check("a Supabase session cookie (chunked or not) is recognised; an empty one is not",
+      hasSessionCookie("a=1; sb-abc-auth-token=base64-xyz") && hasSessionCookie("sb-abc-auth-token.0=base64-xyz; b=2")
+      && !hasSessionCookie("sb-abc-auth-token=; ecs_consent=x") && !hasSessionCookie("ecs_consent=x; _ga=1"));
+    {
+      // The one tool-path regex equals the catalogue's isPublicToolPath on every
+      // listed tool, the catalogue, workflow pages and private neighbours.
+      const samples = [...PUBLIC_TOOLS.map((x) => x.path), PUBLIC_CATALOGUE_PATH, "/k/fashion/model", "/k/ecommerce/thumbnail/",
+        "/home", "/library", "/tools/x/y", "/k/a", "/plan", "/generator/1"];
+      const diff = samples.filter((p) => clarityMayRecord(p, "") !== (isPublicToolPath(p) || p.endsWith("/") && isPublicToolPath(p.slice(0, -1))));
+      check("Clarity's tool-path rule = lib/public-tools isPublicToolPath", diff.length === 0, JSON.stringify(diff));
+      check("tool_click = a tool page, not the catalogue", clarityToolPath("/k/ecommerce/thumbnail") && clarityToolPath("/tools/remove_bg") && !clarityToolPath("/tools") && !clarityToolPath("/plany"));
+    }
+    check("Clarity events: the eight names, nothing else (no parameters)",
+      CLARITY_EVENTS.join(",") === "hero_view,signup_cta_click,signup_form_open,signup_form_submit,signup_error,login_form_open,tool_click,pricing_view"
+      && isClarityEvent("signup_form_open") && !isClarityEvent("sign_up") && !isClarityEvent("purchase") && !isClarityEvent("begin_checkout"));
+    const runtime = readFileSync("lib/analytics/clarity-runtime.ts", "utf8");
+    check("…forwarded from trackEvent by NAME, after the consent check, before GA's own on/off",
+      /\?\.analytics\) return false;[\s\S]{0,300}?clarityEvent\(name\);\s*if \(!gaEnabled\(\)\) return false;/.test(gaSrc)
+      && /window\.clarity\?\.\("event", name\)/.test(runtime) && !/clarity\?\.\("event", name, /.test(runtime));
+    check("…and only while recording", /if \(!isClarityEvent\(name\) \|\| !clarityRecording\(\)\) return;/.test(runtime));
+    const recorder = readFileSync("components/analytics/clarity.tsx", "utf8");
+    const consentUi = readFileSync("components/marketing/consent.tsx", "utf8");
+    check("Clarity starts only on a consent given on the text that names it (no reset of older consents)",
+      /if \(!allowed \|\| !consentNamesClarity\(\)\) return;/.test(recorder)
+      && /localStorage\.getItem\(CLARITY_NOTICE_KEY\) === clarityNoticeFor\(consent\)/.test(recorder)
+      && /if \(analytics\) localStorage\.setItem\(CLARITY_NOTICE_KEY, clarityNoticeFor\(next\)\);\s*else localStorage\.removeItem\(CLARITY_NOTICE_KEY\);/.test(consentUi)
+      && clarityNoticeFor({ id: "x", ts: 5 }) === "x.5" && CLARITY_NOTICE_KEY === "ecs_clarity_notice");
+    check("Consent Mode v2: analytics granted only where mounted (after consent), ads always denied; never consentv2 denied",
+      /window\.clarity\("consentv2", \{ ad_Storage: "denied", analytics_Storage: "granted" \}\)/.test(recorder)
+      && (recorder.match(/consentv2/g) ?? []).length === 2 && !/analytics_Storage: "denied"/.test(recorder));
+    check("the banner names Microsoft Clarity in every language",
+      ["pl", "en", "de"].every((l) => {
+        const c = (JSON.parse(readFileSync(`lib/i18n/dictionaries/${l}.json`, "utf8")) as { legal: { consent: Record<string, string> } }).legal.consent;
+        return ["body", "bodyShort", "analyticsBody"].every((k) => c[k]!.includes("Microsoft Clarity"));
+      }));
+    check("masked for Clarity: the sign-in dialog, a visitor's tool workspace, the homepage photo + its file name",
+      /data-clarity-mask="true"/.test(readFileSync("components/auth/auth-modal.tsx", "utf8"))
+      && /<main data-clarity-mask=\{scoped \? "true" : undefined\}/.test(readFileSync("components/public-tools/guest-shell.tsx", "utf8"))
+      && (readFileSync("components/seller-home/upload-tile.tsx", "utf8").match(/data-clarity-mask="true"/g) ?? []).length === 2);
+    check("leaving for a private address: stop, then a FULL page load (a document boundary), never a client render",
+      /stopClarity\(\);\s*if \(url\.origin !== window\.location\.origin\) return;[\s\S]*window\.location\.assign\(url\.href\);\s*else window\.location\.replace\(url\.href\);/.test(runtime)
+      && /if \(window\.__gbClarityLoaded !== true\) return;/.test(runtime));
     check("Clarity's cookies are the ones dropped on withdrawal",
       CLARITY_COOKIES.join(",") === "_clck,_clsk" && /n === "_clck" \|\| n === "_clsk"/.test(readFileSync("components/marketing/consent.tsx", "utf8")));
     const layout = readFileSync("app/layout.tsx", "utf8");
@@ -619,7 +682,7 @@ async function main() {
     check("CSP: Clarity hosts only when a project id is configured; no c.bing.com",
       /const clarityOn = /.test(cfg) && /clarityOn \? " https:\/\/www\.clarity\.ms https:\/\/scripts\.clarity\.ms" : ""/.test(cfg) && !/c\.bing\.com"/.test(cfg));
     const inst = readFileSync("instrumentation-client.ts", "utf8");
-    check("Clarity stops BEFORE a client navigation renders a private page", /onRouterTransitionStart[\s\S]*clarityBeforeNavigation\(href\)/.test(inst));
+    check("Clarity stops BEFORE a client navigation renders a private page", /onRouterTransitionStart[\s\S]*clarityBeforeNavigation\(href, navigationType\)/.test(inst));
   }
 
   console.log(failures === 0

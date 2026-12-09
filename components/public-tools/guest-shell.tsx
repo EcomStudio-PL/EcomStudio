@@ -94,7 +94,12 @@ export async function GuestShell({ preview, scoped = true, children }: {
               the phone's dock (`--page-bottom`, or a generator's docked bar).
               The footer is the last thing INSIDE it, so that room is reserved
               below the footer and the dock never covers it. */}
-          <main className="mx-auto w-full min-w-0 max-w-[var(--content-max)] flex-1 px-[var(--page-x)] pt-4 pb-[var(--page-bottom)] sm:px-6 sm:pt-5 lg:px-8 lg:pb-14 lg:pt-6 xl:px-10">
+          {/* V4.03: a visitor's TOOL page (the (app) layout — `scoped`; the
+              front door passes scoped={false}) is masked for Microsoft
+              Clarity: photos, prompts and settings are never in a replay;
+              clicks and scrolling still are. An attribute — no box, no style. */}
+          <main data-clarity-mask={scoped ? "true" : undefined}
+            className="mx-auto w-full min-w-0 max-w-[var(--content-max)] flex-1 px-[var(--page-x)] pt-4 pb-[var(--page-bottom)] sm:px-6 sm:pt-5 lg:px-8 lg:pb-14 lg:pt-6 xl:px-10">
             {children}
             <footer className="mt-12 border-t border-line">
               <div className="flex w-full flex-wrap items-center justify-between gap-3 py-5 text-[12px] text-faint">

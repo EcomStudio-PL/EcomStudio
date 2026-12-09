@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/record";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics/ga";
+import { CLARITY_NOTICE_KEY, clarityNoticeFor } from "@/lib/analytics/clarity";
 import {
   ATTR_COOKIE, ATTR_MAX_AGE_S, CONSENT_COOKIE, CONSENT_MAX_AGE_S, CONSENT_SETTINGS_HASH, CONSENT_VERSION,
   attributionFromUrl, currentConsent, readCookie, serializeAttribution, serializeConsent, type Consent,
@@ -155,6 +156,12 @@ export function ConsentProvider({ children }: { children: React.ReactNode }) {
       id: consent?.id ?? newId(), ts: Date.now(),
     };
     setCookie(CONSENT_COOKIE, serializeConsent(next), CONSENT_MAX_AGE_S);
+    // V4.03: this choice was made on the text that names Microsoft Clarity —
+    // the only kind of analytics consent Clarity starts on (lib/analytics/clarity.ts).
+    try {
+      if (analytics) localStorage.setItem(CLARITY_NOTICE_KEY, clarityNoticeFor(next));
+      else localStorage.removeItem(CLARITY_NOTICE_KEY);
+    } catch { /* storage blocked: no note, no Clarity; GA4 unaffected */ }
     if (!analytics) {
       if (GA_MEASUREMENT_ID) window[`ga-disable-${GA_MEASUREMENT_ID}`] = true;
       // + Microsoft Clarity's (V4.01; its recorder is stopped by its own unmount).
