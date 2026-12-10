@@ -1830,6 +1830,70 @@
         "manual_review": "manuelle Bearbeitung"
       },
       "late": "Zahlung nach Freigabe"
+    },
+    "genInspector": {
+      "openHint": "Generierungsdetails öffnen",
+      "title": "Generierungsdetails",
+      "privacy": "Die Ansicht von Kundenmaterialien dient ausschließlich der Qualitätskontrolle und dem technischen Support. Jedes Öffnen der Details und jede Vollbildansicht wird im Aktivitätsprotokoll erfasst.",
+      "loading": "Wird geladen…",
+      "retry": "Erneut versuchen",
+      "err": {
+        "not_found": "Diese Generierung existiert nicht oder ist nicht mehr verfügbar.",
+        "forbidden": "Keine Berechtigung, diese Generierung anzusehen.",
+        "unavailable": "Die Generierungsdetails sind vorübergehend nicht verfügbar.",
+        "failed": "Die Generierungsdetails konnten nicht geladen werden."
+      },
+      "f": {
+        "workspace": "Workspace",
+        "product": "Produkt",
+        "tool": "Werkzeug",
+        "status": "Status",
+        "credits": "Credits",
+        "date": "Datum"
+      },
+      "tool": {
+        "generator": "Foto erstellen (eigener Prompt)",
+        "grovshot": "GrovShot",
+        "retouch": "Packshot / Retusche",
+        "thumbnail": "KI-Thumbnail",
+        "other": "Sonstige / historisch"
+      },
+      "outputs": "Generierte Bilder",
+      "outputsEmpty": "Diese Generierung hat keine verfügbaren Ergebnisse.",
+      "setRun": "GrovShot-Set · Aufträge im Set: {n}",
+      "setSession": "GrovShot-Sitzung · Generierungen in der Sitzung: {n}",
+      "setMissing": "ohne Ergebnis: {n}",
+      "current": "Diese Generierung",
+      "shot": "Aufnahme {n}",
+      "output": "Ergebnis",
+      "reference": "Referenz",
+      "references": "Referenzfotos",
+      "referencesEmpty": "Keine gespeicherten Referenzfotos.",
+      "referencesUnknown": "Diese Generierung entstand, bevor Referenzfotos gespeichert wurden.",
+      "ref": {
+        "product": "Produkt",
+        "inspiration": "Inspiration",
+        "marked": "Markierung",
+        "retouched": "Nach Packshot AI"
+      },
+      "prompt": "Prompt des Nutzers",
+      "promptMissing": "Der ursprüngliche Prompt wurde nicht gespeichert.",
+      "copy": "Prompt kopieren",
+      "copyShort": "Kopieren",
+      "copied": "Kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "fileMissing": "Die Datei ist nicht mehr verfügbar.",
+      "openImage": "in voller Größe öffnen",
+      "lightbox": "Bildvorschau",
+      "lightboxHint": "Originalauflösung · zoomen per Geste, Mausrad oder Schaltflächen",
+      "previewShown": "Das Original konnte nicht geladen werden — Vorschau wird angezeigt.",
+      "counter": "{a} / {b}",
+      "prev": "Vorheriges Bild",
+      "next": "Nächstes Bild",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "zoomFit": "An Bildschirm anpassen",
+      "zoomActual": "Originalgröße (1:1)"
     }
   },
   "support": {

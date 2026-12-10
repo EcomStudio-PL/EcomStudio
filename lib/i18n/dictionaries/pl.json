@@ -1830,6 +1830,70 @@
         "manual_review": "do ręcznej obsługi"
       },
       "late": "płatność po zwolnieniu"
+    },
+    "genInspector": {
+      "openHint": "otwórz szczegóły generacji",
+      "title": "Szczegóły generacji",
+      "privacy": "Podgląd materiałów klienta służy wyłącznie kontroli jakości i wsparciu technicznemu. Każde otwarcie szczegółów i każde wyświetlenie pełnego zdjęcia jest zapisywane w dzienniku aktywności.",
+      "loading": "Wczytywanie…",
+      "retry": "Spróbuj ponownie",
+      "err": {
+        "not_found": "Ta generacja nie istnieje lub nie jest już dostępna.",
+        "forbidden": "Brak uprawnień do podglądu tej generacji.",
+        "unavailable": "Podgląd generacji jest chwilowo niedostępny.",
+        "failed": "Nie udało się wczytać szczegółów generacji."
+      },
+      "f": {
+        "workspace": "Workspace",
+        "product": "Produkt",
+        "tool": "Narzędzie",
+        "status": "Status",
+        "credits": "Kredyty",
+        "date": "Data"
+      },
+      "tool": {
+        "generator": "Stwórz zdjęcie (własny prompt)",
+        "grovshot": "GrovShot",
+        "retouch": "Packshot / Retusz",
+        "thumbnail": "Miniaturka AI",
+        "other": "Inne / historyczne"
+      },
+      "outputs": "Wygenerowane zdjęcia",
+      "outputsEmpty": "Ta generacja nie posiada dostępnych wyników.",
+      "setRun": "Zestaw GrovShot · zadania w zestawie: {n}",
+      "setSession": "Sesja GrovShot · generacje w sesji: {n}",
+      "setMissing": "bez wyniku: {n}",
+      "current": "Ta generacja",
+      "shot": "Ujęcie {n}",
+      "output": "Wynik",
+      "reference": "Referencja",
+      "references": "Zdjęcia referencyjne",
+      "referencesEmpty": "Brak zapisanych zdjęć referencyjnych.",
+      "referencesUnknown": "Ta generacja powstała, zanim zaczęto zapisywać zdjęcia referencyjne.",
+      "ref": {
+        "product": "Produkt",
+        "inspiration": "Inspiracja",
+        "marked": "Oznaczenie",
+        "retouched": "Po Packshot AI"
+      },
+      "prompt": "Prompt użytkownika",
+      "promptMissing": "Oryginalny prompt nie został zapisany.",
+      "copy": "Kopiuj prompt",
+      "copyShort": "Kopiuj",
+      "copied": "Skopiowano",
+      "copyFailed": "Nie udało się skopiować",
+      "fileMissing": "Plik nie jest już dostępny.",
+      "openImage": "otwórz w pełnym rozmiarze",
+      "lightbox": "Podgląd zdjęcia",
+      "lightboxHint": "Oryginalna rozdzielczość · przybliżaj gestem, kółkiem lub przyciskami",
+      "previewShown": "Nie udało się wczytać oryginału — wyświetlono podgląd.",
+      "counter": "{a} / {b}",
+      "prev": "Poprzednie zdjęcie",
+      "next": "Następne zdjęcie",
+      "zoomIn": "Powiększ",
+      "zoomOut": "Pomniejsz",
+      "zoomFit": "Dopasuj do ekranu",
+      "zoomActual": "Rozmiar rzeczywisty (1:1)"
     }
   },
   "support": {

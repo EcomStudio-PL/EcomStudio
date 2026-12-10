@@ -1830,6 +1830,70 @@
         "manual_review": "manual handling"
       },
       "late": "paid after release"
+    },
+    "genInspector": {
+      "openHint": "open generation details",
+      "title": "Generation details",
+      "privacy": "Viewing customer materials is for quality control and technical support only. Every details view and every full-size image view is recorded in the activity log.",
+      "loading": "Loading…",
+      "retry": "Try again",
+      "err": {
+        "not_found": "This generation does not exist or is no longer available.",
+        "forbidden": "You are not allowed to view this generation.",
+        "unavailable": "Generation details are temporarily unavailable.",
+        "failed": "Could not load the generation details."
+      },
+      "f": {
+        "workspace": "Workspace",
+        "product": "Product",
+        "tool": "Tool",
+        "status": "Status",
+        "credits": "Credits",
+        "date": "Date"
+      },
+      "tool": {
+        "generator": "Create photo (own prompt)",
+        "grovshot": "GrovShot",
+        "retouch": "Packshot / Retouch",
+        "thumbnail": "AI thumbnail",
+        "other": "Other / historical"
+      },
+      "outputs": "Generated images",
+      "outputsEmpty": "This generation has no available results.",
+      "setRun": "GrovShot set · jobs in the set: {n}",
+      "setSession": "GrovShot session · generations in the session: {n}",
+      "setMissing": "without result: {n}",
+      "current": "This generation",
+      "shot": "Shot {n}",
+      "output": "Result",
+      "reference": "Reference",
+      "references": "Reference photos",
+      "referencesEmpty": "No saved reference photos.",
+      "referencesUnknown": "This generation was made before reference photos were recorded.",
+      "ref": {
+        "product": "Product",
+        "inspiration": "Inspiration",
+        "marked": "Marking",
+        "retouched": "After Packshot AI"
+      },
+      "prompt": "User prompt",
+      "promptMissing": "The original prompt was not saved.",
+      "copy": "Copy prompt",
+      "copyShort": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy",
+      "fileMissing": "The file is no longer available.",
+      "openImage": "open at full size",
+      "lightbox": "Image preview",
+      "lightboxHint": "Original resolution · zoom with a gesture, the wheel or the buttons",
+      "previewShown": "Could not load the original — showing the preview.",
+      "counter": "{a} / {b}",
+      "prev": "Previous image",
+      "next": "Next image",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "zoomFit": "Fit to screen",
+      "zoomActual": "Actual size (1:1)"
     }
   },
   "support": {

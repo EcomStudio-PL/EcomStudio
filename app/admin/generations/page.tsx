@@ -5,6 +5,7 @@ import { makeT } from "@/lib/i18n/t";
 import { PageHeader } from "@/components/ui/page-header";
 import { AdminTable } from "@/components/ui/admin-table";
 import { Badge } from "@/components/ui/badge";
+import { GenerationInspector, GenerationOpenButton } from "@/components/admin/generation-inspector";
 import { cn, formatDate } from "@/lib/utils";
 
 /**
@@ -15,6 +16,10 @@ import { cn, formatDate } from "@/lib/utils";
  * page only has to answer "what ran, for whom, and did it work" — one page of
  * fifty at a time, because a table of every generation ever is a slow query
  * and an unreadable screen at the same time.
+ *
+ * V4.05: a row opens the generation inspector (outputs, reference photos and,
+ * for „Stwórz zdjęcie”, the customer's prompt), fetched only on click from an
+ * admin-only route. The list itself stays exactly this light.
  */
 
 const PAGE_SIZE = 50;
@@ -77,19 +82,21 @@ export default async function AdminGenerations({ searchParams }: {
         ))}
       </div>
 
-      <AdminTable
-        headers={[t("history.product"), "Workspace", t("common.status"), t("history.creditsCol"), t("common.date")]}
-        empty={t("admin.noData")}
-        rows={(data ?? []).map((j) => [
-          j.products?.name ?? "—",
-          j.workspaces?.name ?? "—",
-          <Badge key="s" tone={TONE[j.status as Status] ?? "neutral"} dot>
-            {t(`history.st.${j.status}`)}
-          </Badge>,
-          j.credits_charged,
-          formatDate(j.created_at, locale),
-        ])}
-      />
+      <GenerationInspector>
+        <AdminTable
+          headers={[t("history.product"), "Workspace", t("common.status"), t("history.creditsCol"), t("common.date")]}
+          empty={t("admin.noData")}
+          rows={(data ?? []).map((j) => [
+            <GenerationOpenButton key="p" id={j.id} label={j.products?.name ?? "—"} />,
+            j.workspaces?.name ?? "—",
+            <Badge key="s" tone={TONE[j.status as Status] ?? "neutral"} dot>
+              {t(`history.st.${j.status}`)}
+            </Badge>,
+            j.credits_charged,
+            formatDate(j.created_at, locale),
+          ])}
+        />
+      </GenerationInspector>
 
       {total > 0 && (
         <div className="mt-4 flex items-center justify-between gap-3 text-[13px] text-muted">
