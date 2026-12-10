@@ -121,7 +121,9 @@ export async function readReadiness(supabase: Client, admin: GrovshotAdmin): Pro
   else if (orphans > 0) add("queue", "error", `orphans:${orphans}`, "queue_orphans", null, { n: orphans });
   else add("queue", "ok", null, null, null);
 
-  // The margin gate — never opened by hiding an unknown cost.
+  // The margin projection — never shown as met by hiding an unknown cost.
+  // Since V4.06 it no longer routes customers (only the flag does —
+  // lib/server/grovshot-v2/flag.ts); it stays here for price decisions.
   if (!economics || economics.preview) {
     add("budget", "blocked", "economics_unavailable", state.configOk ? "budget_no_model" : "budget_config_unpublished", state.configOk ? HREF.providers : HREF.config);
   } else if (economics.customerAllowed) {

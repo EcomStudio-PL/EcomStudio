@@ -93,6 +93,10 @@ console.log("\nB. the lifestyle engine's start route (unchanged by this fix)");
   // order's version on a regeneration / retry; the start and regenerate routes
   // map the new codes; failed-shots is the notices route. lifestyle.ts is
   // unchanged (byte-identical: its hash below is still the accepted one).
+  // 10.12.2026 (V4.06 ENGINE SYNC, owner-approved): flag.ts routes by the flag
+  // alone (the margin projection no longer sends customers back to V1);
+  // rollout.ts keeps the projection as information; readiness.ts comment only.
+  // No engine file (start, run, lifestyle, stages, prompts) changed.
   // 01.12.2026 (Pricing V3, decided): start-shot.ts prices a regeneration at
   // the single-shot regeneration rate (grovshot_regen_2k/4k), nothing else.
   const CENNIK_V2: Record<string, string> = {
@@ -103,6 +107,9 @@ console.log("\nB. the lifestyle engine's start route (unchanged by this fix)");
     "app/api/grovshot/failed-shots/route.ts": "24bf64b4a50e8c4523cc35e6d8d7c75f10216d416e4a1a9334825ddd7ab2daa9",
     "lib/server/grovshot-v2/start.ts": "eabfc587b8cc77af09ae1a9f64ca1aa5e033be0d425f36def2090027e19de01f",
     "lib/server/grovshot-v2/lifestyle.ts": "f12997d02e41c23a2e7fad9527ebfd3c7318a9179fec30522fadc2ef6b1dd121",
+    "lib/server/grovshot-v2/flag.ts": "050949a0c30e5788668761c2c6f1c8a642c0999ad21c7aec7192616df36e13ac",
+    "lib/server/grovshot-v2/rollout.ts": "5fbcda49b8cb007b60d1d5e9651d5085ae8c6a30c952294a12be9759c65eaa03",
+    "lib/server/grovshot-v2/readiness.ts": "6022b07b4d3066d951da0422abcaa288851fdfd0c24004beabbf46c90b6d98f6",
   };
 
   const { createHash } = require("node:crypto") as typeof import("node:crypto");

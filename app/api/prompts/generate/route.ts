@@ -8,7 +8,7 @@ import { clampShots, runPromptSession, type PromptSessionInput } from "@/lib/ser
 import { resolveShotBriefs } from "@/lib/server/shot-plan";
 import { DEFAULT_SHOT_SETTINGS, parseShotSettings } from "@/lib/grovshot-shot/settings";
 import { checkV1ShotOrder } from "@/lib/grovshot-shot/v1-order";
-import { isAdminUserId } from "@/lib/server/grovshot-v2/flag";
+import { grovshotV2Enabled, isAdminUserId } from "@/lib/server/grovshot-v2/flag";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -46,6 +46,14 @@ export async function POST(request: Request) {
   const parsedSettings = parseShotSettings(settingsRow?.value ?? null);
   const order = checkV1ShotOrder(body, parsedSettings.ok ? parsedSettings.settings : DEFAULT_SHOT_SETTINGS, admin);
   if (!order.ok) return NextResponse.json({ ok: false, error: order.error }, { status: 400 });
+  // V4.06: the SERVER picks the engine. A member the lifestyle engine is for
+  // (flag, not a trial — lib/server/grovshot-v2/flag.ts) cannot open a new
+  // session on this earlier path by calling it directly: new orders go to
+  // /api/grovshot/runs. Sessions already prepared here keep generating
+  // (/api/concepts/generate), and their history is untouched.
+  if (await grovshotV2Enabled(supabase, user.id, workspace.id, { sessionType: order.sessionType })) {
+    return NextResponse.json({ ok: false, error: "engine_v2" }, { status: 409 });
+  }
 
   const locale = (await cookies()).get("ecs_locale")?.value ?? "pl";
   const referencePaths = (body.referencePaths ?? []).filter(

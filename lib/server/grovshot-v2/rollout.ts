@@ -1,21 +1,21 @@
 import "server-only";
-import type { Client } from "@/lib/services/workspace";
-import { billingFrom, type BillingConfig } from "@/lib/images/pricing";
+import type { BillingConfig } from "@/lib/images/pricing";
 import {
   ECON_SCENARIOS, ECON_SHOT_COUNTS, customerRolloutAllowed, projectOrder, type EconRow,
 } from "@/lib/grovshot-v2/economics";
 import { STAGE_ROLES, type EngineConfig, type StageRole } from "@/lib/grovshot-v2/config";
 import { findTokenPrice } from "@/lib/ai/usage-cost";
-import { imageUnitPrice, readEngineState, type EngineState } from "@/lib/server/grovshot-v2/settings";
+import { imageUnitPrice, type EngineState } from "@/lib/server/grovshot-v2/settings";
 
 /**
- * GROVBASE SHOT V2 — MAY CUSTOMERS GET IT AT TODAY'S PRICES? The flag decides
- * who is ASKED for V2; this decides whether a non-admin may actually be
- * routed to it: only while a typical order of every size meets the billing
- * margin floor with every stage and the image model's tokens priced from a
- * published list (the brief:
- * never V2 for customers at an unacceptable margin). Prices are never
- * changed here — that is the owner's decision (ai_models.pricing, billing).
+ * GROVBASE SHOT V2 — A MARGIN PROJECTION, FOR THE OWNER'S PRICE DECISIONS:
+ * whether a typical order of every size would meet the billing margin floor
+ * with every stage and the image model's tokens priced from a published list.
+ * Until V4.06 it also decided whether a non-admin was routed to V2; since the
+ * owner approved the accepted engine for customers (10.12.2026) only the
+ * feature flag routes (lib/server/grovshot-v2/flag.ts) and this is shown in
+ * Admin → GrovShot as information. Prices are never changed here — that is
+ * the owner's decision (service_catalog, ai_models.pricing, billing).
  */
 
 export type EconTable = {
@@ -135,18 +135,5 @@ export function economicsFor(
     billing, textPriced, roleCalls, imageTokensPriced: imageTokens !== null, tables, customerAllowed: allowed,
     preview, previewVersion: preview ? opts.draft!.version : null,
   };
-}
-
-/** For the flag check: may a NON-admin be routed to V2 at today's prices? */
-export async function customerEconomicsAllowed(supabase: Client): Promise<boolean> {
-  try {
-    const [state, { data: billingRow }] = await Promise.all([
-      readEngineState(supabase),
-      supabase.from("app_settings").select("value").eq("key", "billing").maybeSingle(),
-    ]);
-    return economicsFor(state, billingFrom(billingRow?.value))?.customerAllowed === true;
-  } catch {
-    return false;
-  }
 }
 

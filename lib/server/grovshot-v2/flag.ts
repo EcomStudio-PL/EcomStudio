@@ -3,21 +3,27 @@ import type { Client } from "@/lib/services/workspace";
 import { isFeatureEnabled } from "@/lib/services/flags";
 import { decideTrialWatermark } from "@/lib/server/trial-watermark/pipeline";
 import { GROVSHOT_V2_FLAG } from "@/lib/grovshot-v2/stages";
-import { customerEconomicsAllowed } from "@/lib/server/grovshot-v2/rollout";
 
 /**
  * WHO GETS THE V2 ENGINE — decided on the server, per order.
  *
  *   · the feature flag `grovshot_engine_v2` (Admin → System): off = nobody;
- *     on with roles {admin} = admins only; plans / rollout narrow it further.
- *     The role is the profiles row of THIS user (the DB guards it against
- *     self-escalation) — never a cookie or a preview switch;
+ *     on with roles {admin} = admins only; no roles = everyone; plans /
+ *     rollout narrow it further. The role is the profiles row of THIS user
+ *     (the DB guards it against self-escalation) — never a cookie, a preview
+ *     switch or anything the request carries;
  *   · a lifestyle session only — the advertising session stays on V1 (spec:
  *     „nie była jeszcze testowana”);
  *   · not a trial workspace: V2 delivers through its own path, which does
- *     not draw the trial watermark — a trial order stays on V1, which does;
- *   · a customer (not an admin) only while a typical order meets the billing
- *     margin floor at today's prices (lib/server/grovshot-v2/rollout.ts).
+ *     not draw the trial watermark — a trial order stays on V1, which does.
+ *
+ * V4.06 (10.12.2026): the flag is the ONE switch. The margin projection
+ * (lib/server/grovshot-v2/rollout.ts) no longer routes customers back to V1
+ * behind the owner's back: it projected the earlier V2 template config at the
+ * model's price and the old 19 zł/100 reference — never what a customer pays
+ * (Cennik V2: analysis + GrovShot image) nor what a credit brings in (Pricing
+ * V3) — so it kept every customer on V1 while the owner approved the engine
+ * for them. It stays in Admin → GrovShot as information for price decisions.
  *
  * Anything that cannot be read means V1. A running order keeps the engine it
  * started on (its run kind), whatever the flag says later.
@@ -37,9 +43,6 @@ export async function grovshotV2Enabled(
     const role = profile?.role ?? "user";
     const on = await isFeatureEnabled(supabase, GROVSHOT_V2_FLAG, { role, planSlug, userId });
     if (!on) return false;
-    // A customer only while the margin holds at today's prices (an admin
-    // tests regardless — admins are never charged differently).
-    if (role !== "admin" && !(await customerEconomicsAllowed(supabase))) return false;
     const trial = await decideTrialWatermark(supabase, { workspaceId, credits: 1 });
     return "mode" in trial && trial.mode !== "trial";
   } catch {
