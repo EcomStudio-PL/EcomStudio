@@ -1893,7 +1893,21 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "zoomFit": "Fit to screen",
-      "zoomActual": "Actual size (1:1)"
+      "zoomActual": "Actual size (1:1)",
+      "automation": {
+        "title": "Automation run",
+        "show": "Show run",
+        "hide": "Collapse",
+        "loading": "Loading the run…",
+        "empty": "No automation run was recorded for this generation.",
+        "readOnly": "The recorded run of the order this generation belongs to — read-only (no AI calls, no cost).",
+        "err": {
+          "not_found": "This generation does not exist or is not a GrovShot order.",
+          "forbidden": "You are not allowed to view this run.",
+          "unavailable": "The run is temporarily unavailable.",
+          "failed": "Could not load the run."
+        }
+      }
     }
   },
   "support": {

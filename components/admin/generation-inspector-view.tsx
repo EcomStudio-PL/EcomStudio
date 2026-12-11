@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn, formatDate } from "@/lib/utils";
 import type { AdminGenFile } from "@/lib/admin-generation-types";
 import { GenerationLightbox, type LightboxItem } from "./generation-lightbox";
+import { AutomationSection } from "./generation-automation";
 import type { Box, Phase } from "./generation-inspector";
 
 /**
@@ -154,6 +155,9 @@ export function InspectorView({ state, box, dialogRef, closeRef, onClose, onRetr
                   </Grid>
                 )}
               </section>
+
+              {/* C2 — the recorded automation run, GrovShot only (V4.06), fetched when opened */}
+              {details.tool === "grovshot" && <AutomationSection jobId={details.id} />}
 
               {/* D — the customer's own prompt, „Stwórz zdjęcie” only */}
               {details.prompt && <PromptSection text={details.prompt.text} />}

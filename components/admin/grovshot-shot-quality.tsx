@@ -5,7 +5,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/utils";
 import type { CostRow, QualityData, QualityRow } from "@/lib/server/grovshot-shot/quality";
 import type { ShotRunView } from "@/lib/server/grovshot-shot/admin";
-import { RunView } from "@/components/admin/grovshot-shot-client";
+import { RunView } from "@/components/admin/grovshot-shot-run-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label, Select } from "@/components/ui/input";

@@ -1893,7 +1893,21 @@
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
       "zoomFit": "An Bildschirm anpassen",
-      "zoomActual": "Originalgröße (1:1)"
+      "zoomActual": "Originalgröße (1:1)",
+      "automation": {
+        "title": "Automatisierungsablauf",
+        "show": "Ablauf anzeigen",
+        "hide": "Einklappen",
+        "loading": "Ablauf wird geladen…",
+        "empty": "Für diese Generierung wurde kein Automatisierungsablauf gespeichert.",
+        "readOnly": "Der gespeicherte Ablauf des Auftrags, zu dem diese Generierung gehört — nur lesend (keine KI-Aufrufe, keine Kosten).",
+        "err": {
+          "not_found": "Diese Generierung existiert nicht oder ist kein GrovShot-Auftrag.",
+          "forbidden": "Keine Berechtigung, diesen Ablauf anzusehen.",
+          "unavailable": "Der Ablauf ist vorübergehend nicht verfügbar.",
+          "failed": "Der Ablauf konnte nicht geladen werden."
+        }
+      }
     }
   },
   "support": {

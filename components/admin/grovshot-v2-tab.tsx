@@ -10,7 +10,8 @@ import { readGrovshotAdmin, readStageVersions } from "@/lib/server/grovshot-v2/a
 import { readReadiness } from "@/lib/server/grovshot-v2/readiness";
 import { getCurrentWorkspace } from "@/lib/services/workspace";
 import { formatDate } from "@/lib/utils";
-import { GsV2AnthropicToggle, GsV2Autopilot, GsV2RoleModels, GsV2RunCard, GsV2SeedDrafts, GsV2TestPanel } from "@/components/admin/grovshot-v2-client";
+import { GsV2AnthropicToggle, GsV2Autopilot, GsV2RoleModels, GsV2SeedDrafts, GsV2TestPanel } from "@/components/admin/grovshot-v2-client";
+import { GsV2RunCard } from "@/components/admin/grovshot-v2-run-card";
 
 /**
  * SILNIK V2 — GrovShot's Lifestyle Engine V2 in the GrovShot tool page:

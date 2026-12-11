@@ -1893,7 +1893,21 @@
       "zoomIn": "Powiększ",
       "zoomOut": "Pomniejsz",
       "zoomFit": "Dopasuj do ekranu",
-      "zoomActual": "Rozmiar rzeczywisty (1:1)"
+      "zoomActual": "Rozmiar rzeczywisty (1:1)",
+      "automation": {
+        "title": "Przebieg automatyzacji",
+        "show": "Pokaż przebieg",
+        "hide": "Zwiń",
+        "loading": "Wczytywanie przebiegu…",
+        "empty": "Brak zapisanego przebiegu automatyzacji dla tej generacji.",
+        "readOnly": "Zapisany przebieg zamówienia, do którego należy ta generacja — tylko do odczytu (bez wywołań AI i bez kosztów).",
+        "err": {
+          "not_found": "Ta generacja nie istnieje lub nie jest zleceniem GrovShot.",
+          "forbidden": "Brak uprawnień do podglądu przebiegu.",
+          "unavailable": "Przebieg jest chwilowo niedostępny.",
+          "failed": "Nie udało się wczytać przebiegu."
+        }
+      }
     }
   },
   "support": {
